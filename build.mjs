@@ -1,0 +1,33 @@
+// Builds docs/index.html: the whole app in one offline file.
+// Fonts and jsPDF from src/vendor are embedded, so the result needs no internet.
+// Usage: node build.mjs      (no npm install needed)
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const src = join(root, 'src');
+let html = readFileSync(join(src, 'index.html'), 'utf8');
+
+// Inline the fonts as base64 data URLs.
+const fontsCss = readFileSync(join(src, 'vendor', 'fonts.css'), 'utf8').replace(/url\(([^)]+\.woff2)\)/g, (_, file) => {
+  const data = readFileSync(join(src, 'vendor', file.replace(/['"]/g, ''))).toString('base64');
+  return `url(data:font/woff2;base64,${data})`;
+});
+const fontLink = '<link rel="stylesheet" href="vendor/fonts.css">';
+if (!html.includes(fontLink)) throw new Error('Font link not found in src/index.html');
+html = html.replace(fontLink, () => `<style>\n${fontsCss}\n</style>`);
+
+// Inline jsPDF. "</script" inside it would end the tag early, so escape it.
+const pdfTag = '<script src="vendor/jspdf.umd.min.js" defer></script>';
+if (!html.includes(pdfTag)) throw new Error('jsPDF script tag not found in src/index.html');
+const pdf = readFileSync(join(src, 'vendor', 'jspdf.umd.min.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+html = html.replace(pdfTag, () => `<script>/* jsPDF 2.5.1, MIT licence */\n${pdf}\n</script>`);
+
+// Nothing may load from the network in the built file.
+const external = html.match(/(?:src|href)="https?:\/\/[^"]+"/);
+if (external) throw new Error('Built file still loads from the internet: ' + external[0]);
+
+mkdirSync(join(root, 'docs'), { recursive: true });
+writeFileSync(join(root, 'docs', 'index.html'), html);
+console.log(`Built docs/index.html (${Math.round(html.length / 1024)} KB)`);

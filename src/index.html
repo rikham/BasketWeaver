@@ -1,0 +1,2097 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Basket Weaver</title>
+<meta name="description" content="Disc golf hole maps and tee signs. Works offline.">
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+:root{
+  --chrome:#e8ede9; --panel:#fafcfa; --panel-2:#eff3f0; --ink:#15231b; --muted:#56665c; --line:#d0d9d2;
+  --spruce:#1d4a37; --spruce-2:#27604a; --on-spruce:#eef6f1; --accent:#f2c230; --danger:#b3323a;
+  --grass:#79a05a; --focus:#1f6feb;
+  --shadow:0 1px 2px rgba(16,30,22,.14),0 6px 18px rgba(16,30,22,.12);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --chrome:#0f1713; --panel:#16201b; --panel-2:#1c2822; --ink:#e3ece6; --muted:#97a89e; --line:#2b3a33;
+    --spruce:#21543f; --spruce-2:#2d6f54; --on-spruce:#eef6f1; --danger:#e3646a; --grass:#4e6c3b; --focus:#5b9dff;
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --chrome:#0f1713; --panel:#16201b; --panel-2:#1c2822; --ink:#e3ece6; --muted:#97a89e; --line:#2b3a33;
+  --spruce:#21543f; --spruce-2:#2d6f54; --on-spruce:#eef6f1; --danger:#e3646a; --grass:#4e6c3b; --focus:#5b9dff;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{height:100%;margin:0;background:var(--chrome);color:var(--ink);font:15px/1.45 "Barlow",system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding:.5rem .85rem;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font:700 1.3rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;display:flex;align-items:center;gap:.45rem;margin-right:.25rem}
+.brand svg{width:22px;height:22px}
+.course{flex:1 1 180px;min-width:140px;max-width:340px;border:1px solid transparent;background:transparent;border-radius:6px;padding:.3rem .45rem;font-weight:600}
+.course:hover,.course:focus{border-color:var(--line);background:var(--panel-2)}
+.status{font-size:.85rem;color:var(--muted);white-space:nowrap}
+.grow{flex:1 1 auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:.3rem .6rem;cursor:pointer;font-weight:600;font-size:.85rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--spruce);color:var(--on-spruce)}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:.38rem .7rem;font-weight:600;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel-2)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--spruce);border-color:var(--spruce);color:var(--on-spruce)}
+.btn.primary:hover{background:var(--spruce-2)}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:.22rem .55rem;font-size:.8rem}
+.btn.on{background:var(--spruce);border-color:var(--spruce);color:var(--on-spruce)}
+.iconbtn{width:34px;height:34px;padding:0}
+.iconbtn svg{width:18px;height:18px}
+
+.main{display:grid;grid-template-columns:168px minmax(0,1fr) 312px;min-height:0}
+.holes{background:var(--panel);border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column}
+.holes ul{list-style:none;margin:0;padding:.5rem;display:flex;flex-direction:column;gap:.3rem}
+.hole{width:100%;display:flex;align-items:center;gap:.6rem;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:.35rem .5rem;cursor:pointer}
+.hole:hover{background:var(--panel-2)}
+.hole.on{background:var(--spruce);color:var(--on-spruce)}
+.hole b{font:700 1.7rem/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:2ch;text-align:center}
+.hole span{font-size:.8rem;line-height:1.25;color:inherit;opacity:.8}
+.holes .add{margin:.2rem .5rem .8rem}
+
+.stage{position:relative;min-height:0;overflow:hidden;background:var(--grass)}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#map.select{cursor:default}
+#map.grab{cursor:grab}
+#map.panning{cursor:grabbing}
+.tools{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);max-width:calc(100% - 1.2rem);overflow-x:auto;display:flex;flex-direction:row;gap:2px;background:var(--panel);border-radius:10px;padding:4px;box-shadow:var(--shadow)}
+.tool{flex:none;width:40px;height:40px;border:0;border-radius:7px;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.tool:hover{background:var(--panel-2)}
+.tool.on{background:var(--spruce);color:var(--accent)}
+.tool svg{width:22px;height:22px}
+.tools hr{flex:none;border:0;border-left:1px solid var(--line);margin:4px 3px}
+.viewctl{position:absolute;right:.6rem;top:.6rem;display:flex;flex-direction:column;gap:2px;background:var(--panel);border-radius:10px;padding:4px;box-shadow:var(--shadow)}
+.compass{position:absolute;right:.75rem;top:9.4rem;width:34px;height:34px;pointer-events:none}
+.scalebar{position:absolute;left:.75rem;top:.75rem;pointer-events:none;color:#fff;font:600 .78rem "Barlow Condensed","Arial Narrow",sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.scalebar i{display:block;height:6px;border:2px solid #fff;border-top:0;margin-top:2px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.hint{position:absolute;left:50%;bottom:4.3rem;transform:translateX(-50%);max-width:min(92%,560px);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:center;background:var(--panel);border-radius:9px;padding:.45rem .7rem;box-shadow:var(--shadow);font-size:.86rem}
+.hint:empty{display:none}
+
+.side{position:relative;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:.75rem;display:flex;flex-direction:column;gap:.75rem}
+.side>*{flex:none}
+.sign{background:var(--spruce);color:var(--on-spruce);border-radius:12px;padding:.8rem 1rem;display:grid;grid-template-columns:auto 1fr;gap:.25rem 1.1rem;align-items:center;position:relative;overflow:hidden}
+.sign::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;border:10px solid rgba(242,194,48,.18)}
+.sign-num span,.sign-meta span{display:block;font-size:.78rem;opacity:.75}
+.sign-num b{display:block;font:700 4.4rem/.9 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--accent)}
+.sign-meta{display:flex;flex-direction:column;gap:.35rem}
+.sign-meta b{font:600 1.55rem/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.sign-name{grid-column:1/-1;margin:.2rem 0 0;font:600 1.05rem/1.2 "Barlow Condensed","Arial Narrow",sans-serif}
+.sign-name:empty{display:none}
+.card{border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;display:flex;flex-direction:column;gap:.55rem;background:var(--panel)}
+.card h2{margin:0;font:600 1.15rem/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.card.quiet{background:var(--panel-2);border-color:transparent;color:var(--muted);font-size:.88rem}
+.card.quiet p{margin:0}
+.fld{display:flex;flex-direction:column;gap:.2rem;font-size:.82rem;color:var(--muted)}
+.fld>span{display:flex;justify-content:space-between;gap:.5rem}
+.fld output{color:var(--ink);font-weight:600}
+.fld input[type=text],.fld input[type=number],.fld select,.fld textarea{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:.38rem .5rem;font-size:.92rem;color:var(--ink);width:100%}
+.fld textarea{resize:vertical;min-height:3.2em}
+.fld input[type=range]{width:100%;accent-color:var(--spruce-2)}
+.chk{display:flex;align-items:center;gap:.5rem;font-size:.88rem;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--spruce-2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.swatches{display:flex;gap:.4rem;flex-wrap:wrap}
+.swatches label{position:relative;cursor:pointer}
+.swatches input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.swatches i{display:block;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);box-shadow:inset 0 0 0 2px var(--panel)}
+.swatches input:checked+i{border-color:var(--ink)}
+.swatches input:focus-visible+i{outline:2px solid var(--focus);outline-offset:2px}
+.meta{margin:0;font-size:.83rem;color:var(--muted)}
+.btnrow{display:flex;gap:.4rem;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:2rem 1rem}
+
+.signview{position:absolute;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:1.2rem;background:var(--chrome)}
+.signview svg{display:block;height:100%;width:auto;max-width:100%;box-shadow:var(--shadow);border-radius:4px}
+.stage.signmode{background:var(--chrome)}
+.stage.signmode #map,.stage.signmode .tools,.stage.signmode .viewctl,.stage.signmode .compass,.stage.signmode .scalebar,.stage.signmode .hint{display:none}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.preset{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:.4rem;font-size:.78rem;line-height:1.2;color:var(--ink);cursor:pointer}
+.preset:hover{background:var(--panel-2)}
+.preset.on{border-color:var(--spruce-2);box-shadow:0 0 0 2px var(--spruce-2)}
+.pv{position:relative;display:block;width:100%;height:34px;border-radius:4px;border:1px solid rgba(0,0,0,.12);overflow:hidden}
+.pv i:first-child{position:absolute;left:8%;top:22%;width:24%;height:64%;border-radius:2px}
+.pv i:nth-child(2){position:absolute;left:38%;top:22%;width:54%;height:64%;border-radius:2px}
+.pv b{position:absolute;left:64%;top:32%;width:3px;height:44%;border-radius:2px}
+.clrgrid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem .6rem}
+.coursemenu{position:relative}
+.menu{position:absolute;left:0;top:calc(100% + 6px);z-index:50;min-width:270px;max-width:min(340px,90vw);max-height:65vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:.35rem;display:flex;flex-direction:column;gap:2px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:.3rem .2rem;width:auto}
+.menu-list{display:flex;flex-direction:column;gap:2px}
+.menu-item{position:relative;display:flex;justify-content:space-between;align-items:center;gap:.6rem;width:100%;text-align:left;border:0;background:transparent;border-radius:7px;padding:.5rem .6rem;font-size:.9rem;cursor:pointer;color:var(--ink)}
+.menu-item:hover{background:var(--panel-2)}
+.menu-item.on{background:var(--spruce);color:var(--on-spruce)}
+.menu-item b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-item span{font-size:.78rem;opacity:.75;white-space:nowrap}
+.menu-item.danger{color:var(--danger)}
+.tabs{display:flex;width:100%;flex:none}
+.tabs button{flex:1;padding:.5rem .4rem;font-size:.88rem}
+.tpllist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.45rem}
+.tpllist li{border:1px solid var(--line);border-radius:8px;padding:.45rem;display:flex;flex-direction:column;gap:.4rem}
+.tpllist li.on{border-color:var(--spruce-2);box-shadow:0 0 0 1px var(--spruce-2)}
+.tpllist input{border:1px solid transparent;background:transparent;font-weight:600;padding:.25rem .35rem;border-radius:5px;width:100%;color:var(--ink)}
+.tpllist input:hover,.tpllist input:focus{border-color:var(--line);background:var(--panel-2)}
+.clr{display:flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--muted);cursor:pointer}
+.clr input{flex:none;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+/* Medium widths: holes become a strip on top, the options stay in a sidebar beside the map. */
+@media (max-width:1100px){
+  .main{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:auto minmax(0,1fr)}
+  .holes{grid-column:1/-1;grid-row:1;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;overflow-x:auto}
+  .holes ul{flex-direction:row;padding:.4rem}
+  .hole{width:auto;padding:.3rem .55rem}
+  .hole span{display:none}
+  .holes .add{margin:0 .5rem 0 0;flex:none}
+  .stage{grid-column:1;grid-row:2}
+  .side{grid-column:2;grid-row:2}
+}
+@media (max-width:760px){
+  .main{grid-template-columns:minmax(0,1fr) 250px}
+  .side{padding:.55rem}
+  .clrgrid,.presets{grid-template-columns:1fr}
+}
+/* Phones: one column, and the map or sign stays pinned at the top while the options scroll under it. */
+@media (max-width:600px){
+  .app{height:auto;min-height:100%;grid-template-rows:auto auto}
+  .main{grid-template-columns:1fr;grid-template-rows:auto auto auto}
+  .stage{grid-column:1;grid-row:2;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;height:46vh;min-height:260px;border-bottom:1px solid var(--line)}
+  .side{grid-column:1;grid-row:3;border-left:0}
+  .clrgrid,.presets{grid-template-columns:1fr 1fr}
+  .tools{bottom:.5rem}
+  .hint{bottom:4.1rem}
+  .compass{display:none}
+  .signview{padding:.5rem}
+}
+@media (prefers-reduced-motion:no-preference){.tool,.hole,.btn{transition:background-color .12s}}
+</style>
+<script src="vendor/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div>
+    <div class="coursemenu" id="courseMenuWrap" hidden>
+      <button type="button" class="btn" id="courseMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="courseMenu">Courses<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="menu" id="courseMenu" role="menu" aria-label="Courses" hidden></div>
+    </div>
+    <input class="course" id="courseName" type="text" maxlength="80" aria-label="Course name" value="My course">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-mode="map" aria-pressed="true">Map</button>
+      <button type="button" data-mode="sign" aria-pressed="false">Sign</button>
+    </div>
+    <span class="status" id="status" role="status">Loading…</span>
+    <span class="grow"></span>
+    <div class="seg" role="group" aria-label="Units">
+      <button type="button" data-units="m" aria-pressed="true">m</button>
+      <button type="button" data-units="ft" aria-pressed="false">ft</button>
+    </div>
+    <button class="btn iconbtn" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="btn iconbtn" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="btn" id="pngBtn" hidden>Save hole as PNG</button>
+    <button class="btn" id="jsonBtn" hidden>Export course</button>
+    <label class="btn" id="importLbl">Import<input type="file" accept=".json,application/json" class="vh" id="importFile"></label>
+  </header>
+  <div class="main">
+    <nav class="holes" aria-label="Holes">
+      <ul id="holeList"></ul>
+      <button class="btn add" id="addHole">Add hole</button>
+    </nav>
+    <main class="stage" id="stage">
+      <svg id="map" aria-label="Hole map">
+        <defs id="defs"></defs>
+        <g id="world">
+          <rect id="grid10" fill="url(#g10)"/>
+          <rect id="grid50" fill="url(#g50)"/>
+          <image id="bgImg" preserveAspectRatio="none" style="display:none"/>
+          <g id="layerEls"></g>
+          <g id="layerUI"></g>
+        </g>
+      </svg>
+      <div class="signview" id="signView" hidden></div>
+      <div class="tools" id="tools" role="toolbar" aria-label="Map tools"></div>
+      <div class="viewctl">
+        <button class="tool" id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="tool" id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="tool" id="fitBtn" title="Fit hole to screen" aria-label="Fit hole to screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <svg class="compass" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="rgba(0,0,0,.35)"/><path d="M17 5 22 19h-10z" fill="#fff"/><text x="17" y="28.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="Barlow Condensed, Arial Narrow, sans-serif">N</text></svg>
+      <div class="scalebar" id="scalebar"></div>
+      <div class="hint" id="hint" aria-live="polite"></div>
+    </main>
+    <aside class="side" id="side" aria-label="Details"></aside>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Small helpers
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const f3 = n => +(+n).toFixed(3);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : (isFinite(parseFloat(v)) ? parseFloat(v) : d);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const uid = (p = 'e') => p + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeColor = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c)) ? c : d;
+const M_TO_FT = 3.28084;
+const toUnits = m => S.course.units === 'ft' ? m * M_TO_FT : m;
+const fromUnits = v => S.course.units === 'ft' ? v / M_TO_FT : v;
+const fmt = m => Math.round(toUnits(m)) + ' ' + S.course.units;
+const FONT = `'Barlow Condensed','Arial Narrow',sans-serif`;
+
+/* Text label with a dark halo so it reads on grass or aerial photos.
+   Sizes are given in screen pixels; k converts pixels to meters. */
+function txt(x, y, t, k, o = {}) {
+  const size = o.size || 12, fill = o.fill || '#fff', anchor = o.anchor || 'middle', weight = o.weight || 600;
+  const halo = o.halo === false ? '' : ` stroke="rgba(12,22,16,.78)" stroke-width="${f3(3 * k)}" paint-order="stroke" stroke-linejoin="round"`;
+  const rot = o.rot ? ` transform="rotate(${f3(o.rot)} ${f3(x)} ${f3(y)})"` : '';
+  return `<text x="${f3(x)}" y="${f3(y)}" font-size="${f3(size * k)}" text-anchor="${anchor}" dominant-baseline="middle" font-family="${o.font || FONT}" font-weight="${weight}" fill="${fill}"${halo}${rot}>${esc(t)}</text>`;
+}
+
+/* ---------- geometry ---------- */
+function curveSegments(pts, closed) {
+  const n = pts.length, segs = [];
+  const g = i => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), t = 1 / 6;
+    segs.push([p1, [p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t], [p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t], p2]);
+  }
+  return segs;
+}
+function pathD(pts, curved, closed) {
+  if (pts.length < 2) return '';
+  if (!curved || pts.length < 3) return 'M' + pts.map(p => f3(p[0]) + ' ' + f3(p[1])).join(' L') + (closed ? ' Z' : '');
+  let d = `M${f3(pts[0][0])} ${f3(pts[0][1])}`;
+  for (const [, c1, c2, p] of curveSegments(pts, closed)) d += ` C${f3(c1[0])} ${f3(c1[1])} ${f3(c2[0])} ${f3(c2[1])} ${f3(p[0])} ${f3(p[1])}`;
+  return d + (closed ? ' Z' : '');
+}
+function samplePath(pts, curved, closed) {
+  if (!curved || pts.length < 3) return closed ? [...pts, pts[0]] : pts.slice();
+  const out = [pts[0]];
+  for (const [a, b, c, d] of curveSegments(pts, closed)) for (let i = 1; i <= 16; i++) {
+    const t = i / 16, u = 1 - t;
+    out.push([u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]);
+  }
+  return out;
+}
+function polyLen(p) { let L = 0; for (let i = 1; i < p.length; i++) L += dist(p[i - 1], p[i]); return L; }
+function pointAtLen(p, target) {
+  let acc = 0;
+  for (let i = 1; i < p.length; i++) {
+    const s = dist(p[i - 1], p[i]);
+    if (acc + s >= target && s > 0) {
+      const t = (target - acc) / s;
+      return { pt: [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t], ang: Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]) };
+    }
+    acc += s;
+  }
+  const n = p.length;
+  return { pt: p[n - 1], ang: n > 1 ? Math.atan2(p[n - 1][1] - p[n - 2][1], p[n - 1][0] - p[n - 2][0]) : 0 };
+}
+function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); }
+function centroid(p) { return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]; }
+
+/* ============================================================
+   ELEMENT REGISTRY
+   Every map graphic is one registerType({...}) block. To add a new
+   graphic later (drop zone, bench, elevation arrow, path...), copy a
+   block, change it, and it shows up in the toolbar and panel.
+
+   type     unique id stored with each element
+   label    name shown in the UI          key   keyboard shortcut
+   kind     'point' (one click) | 'line' (open path) | 'area' (closed shape)
+   sticky   point tools only: stay active after placing (good for trees)
+   icon     inner SVG for a 24x24 toolbar icon (use currentColor)
+   hint     help text while the tool is active
+   defaults default property values
+   fields   panel controls: {key,label,type:'range'|'number'|'text'|
+            'select'|'checkbox'|'swatch', options, min, max, step, unit, showIf}
+   render(el, ctx)  returns SVG markup in world meters.
+            el.pts = [[x,y],...]   p = props(el)   ctx.k = meters per screen px
+   shape(el) lines/areas: {curved, closed}, used for hit-testing and length
+   hitRadius(el, ctx) points: click target size in meters
+   ============================================================ */
+const Types = {};
+function registerType(def) { Types[def.type] = def; }
+function props(el) { const d = Types[el.type]; return Object.assign({}, d ? d.defaults : {}, el.props); }
+
+/* Theme helper: on a sign, swap an element's default color for the template color. */
+const th = (ctx, key, val, def) => (ctx.theme && ctx.theme[key] && String(val).toLowerCase() === def) ? ctx.theme[key] : val;
+function inkOn(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#1b1b1b'; const n = parseInt(m[1], 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255 > .6 ? '#1b1b1b' : '#ffffff'; }
+
+registerType({
+  type: 'tee', label: 'Tee pad', key: 't', kind: 'point', angleKeys: ['angle'],
+  icon: '<rect x="8.5" y="3" width="7" height="18" rx="1.5" fill="currentColor"/><path d="M12 6l-2 3h4z" fill="var(--panel)"/>',
+  hint: 'Click to place the tee pad, then set its direction in the panel.',
+  defaults: { angle: 0, color: '#3a3f3c', label: '', size: 1 },
+  fields: [
+    { key: 'angle', label: 'Throwing direction', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+    { key: 'size', label: 'Size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Tee color', type: 'swatch', options: ['#3a3f3c', '#c0392b', '#2e6fd1', '#e9e9e4', '#d9a21b', '#3dd6a0'] },
+    { key: 'label', label: 'Label (e.g. Long tee)', type: 'text' },
+  ],
+  hitRadius: (el, { k }) => Math.max(2, 9 * k) * clamp(num(props(el).size, 1), .3, 5) + 4 * k,
+  render(el, ctx) {
+    const { k, hole } = ctx, tm = ctx.theme, p = props(el), [x, y] = el.pts[0], sz = clamp(num(p.size, 1), .3, 5), w = Math.max(1.5, 7 * k) * sz, h = Math.max(3, 14 * k) * sz;
+    const col = safeColor(th(ctx, 'tee', p.color, '#3a3f3c'), '#3a3f3c');
+    let s = `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${num(p.angle, 0)})">
+      <rect x="${f3(-w / 2)}" y="${f3(-h / 2)}" width="${f3(w)}" height="${f3(h)}" rx="${f3(w * .15)}" fill="${col}" stroke="${tm ? 'rgba(0,0,0,.25)' : '#fff'}" stroke-width="${f3((tm ? 1 : 1.5) * k)}"/>
+      ${tm ? '' : `<path d="M0 ${f3(-h / 2 + w * .2)} l${f3(-w * .28)} ${f3(w * .42)} h${f3(w * .56)}z" fill="#fff"/>`}</g>`;
+    if (!tm) {
+      const lx = x + Math.max(w, h) / 2 + 14 * k;
+      s += `<circle cx="${f3(lx)}" cy="${f3(y)}" r="${f3(10 * k)}" fill="#1d4a37" stroke="#fff" stroke-width="${f3(1.5 * k)}"/>` + txt(lx, y + .5 * k, hole ? hole.number : '', k, { size: hole && String(hole.number).length > 2 ? 8 : 12, fill: '#f2c230', weight: 700 });
+    }
+    if (p.label) s += txt(x, y + h / 2 + 12 * k, p.label, k, { size: 11 });
+    return s;
+  },
+});
+
+registerType({
+  type: 'basket', label: 'Basket', key: 'b', kind: 'point',
+  icon: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>',
+  hint: 'Click to place the basket. The 10 m circle comes with it.',
+  defaults: { ring: true, ringRadius: 10, ring2: false, ring2Radius: 20, label: '', size: 1 },
+  fields: [
+    { key: 'size', label: 'Basket size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
+    { key: 'ring', label: 'Show circle 1', type: 'checkbox', rerender: true },
+    { key: 'ringRadius', label: 'Circle 1 radius (m)', type: 'number', min: 1, max: 50, step: 0.5, showIf: p => p.ring },
+    { key: 'ring2', label: 'Show circle 2', type: 'checkbox', rerender: true },
+    { key: 'ring2Radius', label: 'Circle 2 radius (m)', type: 'number', min: 1, max: 80, step: 0.5, showIf: p => p.ring2 },
+    { key: 'label', label: 'Label (e.g. Pin A)', type: 'text' },
+  ],
+  hitRadius: (el, { k }) => Math.max(.5, 7 * k) * clamp(num(props(el).size, 1), .3, 5) + 5 * k,
+  render(el, ctx) {
+    const { k } = ctx, tm = ctx.theme, p = props(el), [x, y] = el.pts[0];
+    const ring = (R, op) => tm
+      ? `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="${tm.ring}" fill-opacity="${op * 1.4}" stroke="${tm.ring}" stroke-opacity=".45" stroke-width="${f3(3 * k)}"/>` + (tm.ringLabel ? txt(x, y - R - 8 * k, fmt(R), k, { size: 11 }) : '')
+      : `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="rgba(255,255,255,${op})" stroke="#fff" stroke-opacity=".9" stroke-width="${f3(1.6 * k)}" stroke-dasharray="${f3(7 * k)} ${f3(4 * k)}"/>` + txt(x, y - R - 8 * k, fmt(R), k, { size: 11 });
+    let s = '';
+    if (p.ring2) s += ring(Math.max(1, num(p.ring2Radius, 20)), .04);
+    if (p.ring) s += ring(Math.max(1, num(p.ringRadius, 10)), .08);
+    const r = Math.max(.35, 7 * k) * clamp(num(p.size, 1), .3, 5), q = r * .36;
+    if (tm && tm.treasure) {
+      const X = r * 1.25;
+      s += `<path d="M${f3(x - X)} ${f3(y - X)}L${f3(x + X)} ${f3(y + X)}M${f3(x + X)} ${f3(y - X)}L${f3(x - X)} ${f3(y + X)}" stroke="${tm.flight}" stroke-width="${f3(4.5 * k)}" stroke-linecap="round"/>`;
+      if (p.label) s += txt(x, y + X + 11 * k, p.label, k, { size: 11 });
+      return s;
+    }
+    s += `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r)}" fill="#f2c230" stroke="#1b1b1b" stroke-width="${f3(1.6 * k)}"/><circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r * .62)}" fill="none" stroke="#1b1b1b" stroke-width="${f3(1.2 * k)}"/><path d="M${f3(x - q)} ${f3(y - q)}L${f3(x + q)} ${f3(y + q)}M${f3(x + q)} ${f3(y - q)}L${f3(x - q)} ${f3(y + q)}" stroke="#1b1b1b" stroke-width="${f3(1.2 * k)}"/>`;
+    if (p.label) s += txt(x, y + r + 11 * k, p.label, k, { size: 11 });
+    return s;
+  },
+});
+
+registerType({
+  type: 'flight', label: 'Flight path', key: 'f', kind: 'line',
+  icon: '<path d="M5 20C5 11 17 13 18 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 6.5 18.5 3.5 19.5 8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  hint: 'Click from tee to basket to draw the line. Points snap to the tee and basket. Double-click or press Finish to end.',
+  defaults: { style: 'main', color: '#ffffff', curved: true, showLength: true, label: '', fairway: true, wStart: 3, wEnd: 18 },
+  fields: [
+    { key: 'style', label: 'Line', type: 'select', options: [['main', 'Main line (solid)'], ['alt', 'Alternate line (dashed)']] },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#ff7ab6', '#5ec8ff', '#ff8a3d', '#e8743b'] },
+    { key: 'curved', label: 'Smooth curve', type: 'checkbox' },
+    { key: 'showLength', label: 'Show length', type: 'checkbox' },
+    { key: 'fairway', label: 'Show fairway corridor', type: 'checkbox', rerender: true },
+    { key: 'wStart', label: 'Fairway width at tee (m)', type: 'number', min: .5, max: 80, step: .5, showIf: p => p.fairway, remember: true },
+    { key: 'wEnd', label: 'Fairway width at basket (m)', type: 'number', min: .5, max: 80, step: .5, showIf: p => p.fairway, remember: true },
+    { key: 'label', label: 'Label (e.g. Hyzer)', type: 'text' },
+  ],
+  shape: el => ({ curved: props(el).curved !== false, closed: false }),
+  /* The fairway corridor is drawn underneath everything else. */
+  renderUnder(el, ctx) {
+    const p = props(el); if (!p.fairway || el.pts.length < 2) return '';
+    const smp = samplePath(el.pts, p.curved !== false, false), n = smp.length, L = polyLen(smp); if (L <= 0) return '';
+    const w0 = Math.max(.25, num(p.wStart, 3) / 2), w1 = Math.max(.25, num(p.wEnd, 18) / 2), left = [], right = [];
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      if (i) acc += dist(smp[i - 1], smp[i]);
+      const a = smp[Math.min(i + 1, n - 1)], b = smp[Math.max(i - 1, 0)];
+      let dx = a[0] - b[0], dy = a[1] - b[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      const w = w0 + (w1 - w0) * Math.pow(acc / L, 1.7), [x, y] = smp[i];
+      left.push([x + dy * w, y - dx * w]); right.push([x - dy * w, y + dx * w]);
+    }
+    const P = q => f3(q[0]) + ' ' + f3(q[1]);
+    const d = 'M' + left.map(P).join(' L') + ' L' + right.reverse().map(P).join(' L') + ' Z';
+    const col = ctx.theme ? ctx.theme.fairway : '#ffffff', op = ctx.theme ? ctx.theme.fairwayOpacity : .2, e = smp[n - 1];
+    return `<g opacity="${op}" fill="${col}"><path d="${d}"/><circle cx="${f3(e[0])}" cy="${f3(e[1])}" r="${f3(w1)}"/></g>`;
+  },
+  render(el, ctx) {
+    const { k } = ctx, tm = ctx.theme, p = props(el), pts = el.pts; if (pts.length < 2) return '';
+    const curved = p.curved !== false, d = pathD(pts, curved, false), col = safeColor(th(ctx, 'flight', p.color, '#ffffff'), '#fff');
+    const dash = p.style === 'alt' ? `stroke-dasharray="${f3(9 * k)} ${f3(7 * k)}"` : (tm && tm.flightDash ? `stroke-dasharray="${f3(8 * k)} ${f3(12 * k)}"` : '');
+    const smp = samplePath(pts, curved, false), L = polyLen(smp), end = pointAtLen(smp, L);
+    const a = end.ang, [ex, ey] = end.pt, al = 11 * k, aw = 6 * k;
+    const tri = [[ex, ey], [ex - al * Math.cos(a) + aw * Math.sin(a), ey - al * Math.sin(a) - aw * Math.cos(a)], [ex - al * Math.cos(a) - aw * Math.sin(a), ey - al * Math.sin(a) + aw * Math.cos(a)]];
+    let s = tm ? '' : `<path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${f3(6 * k)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f3((tm ? 3.4 : 3) * k)}" stroke-linecap="${tm ? 'butt' : 'round'}" stroke-linejoin="round" ${dash}/>`;
+    if (!tm || tm.arrow) s += `<polygon points="${tri.map(q => f3(q[0]) + ',' + f3(q[1])).join(' ')}" fill="${col}" stroke="rgba(0,0,0,.35)" stroke-width="${f3(k)}"/>`;
+    const mid = pointAtLen(smp, L / 2), nx = -Math.sin(mid.ang), ny = Math.cos(mid.ang);
+    const parts = [p.label, p.showLength !== false && (!tm || tm.lengths) ? fmt(L) : ''].filter(Boolean);
+    if (parts.length) s += txt(mid.pt[0] + nx * 14 * k, mid.pt[1] + ny * 14 * k, parts.join(', '), k, { size: 12 });
+    return s;
+  },
+});
+
+registerType({
+  type: 'mando', label: 'Mando', key: 'm', kind: 'point', angleKeys: ['angle'],
+  icon: '<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 17V7.5M8.5 10.5 12 7l3.5 3.5" fill="none" stroke="var(--panel)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  hint: 'Click to place a mando, then point its arrow the way the disc must pass.',
+  defaults: { angle: 90, label: '', line: false, lineLength: 10, size: 1, color: '#d62828' },
+  fields: [
+    { key: 'angle', label: 'Arrow direction', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#d62828', '#ffffff', '#f2c230', '#1b1b1b', '#f26b1d', '#2e6fd1'] },
+    { key: 'size', label: 'Size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
+    { key: 'line', label: 'Show mando line', type: 'checkbox', rerender: true },
+    { key: 'lineLength', label: 'Line length (m)', type: 'number', min: 1, max: 100, step: 1, showIf: p => p.line },
+    { key: 'label', label: 'Label', type: 'text' },
+  ],
+  hitRadius: (el, { k }) => Math.max(.6, 10 * k) * clamp(num(props(el).size, 1), .3, 5) + 4 * k,
+  render(el, ctx) {
+    const { k } = ctx, p = props(el), [x, y] = el.pts[0], r = Math.max(.6, 10 * k) * clamp(num(p.size, 1), .3, 5), ang = num(p.angle, 90);
+    const col = safeColor(th(ctx, 'mando', p.color, '#d62828'), '#d62828'), ink = inkOn(col);
+    let s = '';
+    if (p.line) {
+      const L = Math.max(1, num(p.lineLength, 10)), rad = (ang - 90) * Math.PI / 180;
+      s += `<line x1="${f3(x)}" y1="${f3(y)}" x2="${f3(x - Math.cos(rad) * L)}" y2="${f3(y - Math.sin(rad) * L)}" stroke="${col}" stroke-width="${f3(2.5 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(4 * k)}"/>`;
+    }
+    s += `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${ang - 90})">
+      <circle r="${f3(r)}" fill="${col}" stroke="${ink === '#ffffff' ? '#ffffff' : '#1b1b1b'}" stroke-width="${f3(1.8 * k)}"/>
+      <path d="M${f3(-r * .5)} 0H${f3(r * .42)}M${f3(r * .05)} ${f3(-r * .38)}L${f3(r * .48)} 0L${f3(r * .05)} ${f3(r * .38)}" fill="none" stroke="${ink}" stroke-width="${f3(2.2 * k)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    if (p.label) s += txt(x, y + r + 11 * k, p.label, k, { size: 11 });
+    return s;
+  },
+});
+
+registerType({
+  type: 'dz', label: 'Drop zone', key: 'd', kind: 'point', angleKeys: ['angle'],
+  icon: '<rect x="3.5" y="7" width="17" height="10" rx="1.5" fill="currentColor"/><path d="M7 10h2.2a2 2 0 0 1 0 4H7zM13 10h4l-4 4h4" fill="none" stroke="var(--panel)" stroke-width="1.4" stroke-linejoin="round"/>',
+  hint: 'Click to place a drop zone.',
+  defaults: { label: 'DZ', color: '#f26b1d', angle: 0, size: 1 },
+  fields: [
+    { key: 'label', label: 'Text', type: 'text' },
+    { key: 'size', label: 'Size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#f26b1d', '#e5484d', '#ffffff', '#f2c230'] },
+    { key: 'angle', label: 'Rotation', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+  ],
+  hitRadius: (el, { k }) => Math.max(1.5, 13 * k) * clamp(num(props(el).size, 1), .3, 5),
+  render(el, { k }) {
+    const p = props(el), [x, y] = el.pts[0], w = Math.max(2.4, 24 * k) * clamp(num(p.size, 1), .3, 5), h = w * .62, col = safeColor(p.color, '#f26b1d');
+    let s = `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${num(p.angle, 0)})"><rect x="${f3(-w / 2)}" y="${f3(-h / 2)}" width="${f3(w)}" height="${f3(h)}" rx="${f3(w * .08)}" fill="${col}" stroke="#1b1b1b" stroke-width="${f3(1.2 * k)}"/></g>`;
+    const t = String(p.label || '');
+    if (t) s += txt(x, y + .4 * k, t, k, { size: Math.min(h * .62, w * .9 / Math.max(1, t.length * .62)) / k, fill: inkOn(col), halo: false, weight: 700, font: 'Arial, Helvetica, sans-serif' });
+    return s;
+  },
+});
+
+registerType({
+  type: 'arrow', label: 'Direction arrow', key: 'a', kind: 'point', angleKeys: ['angle'],
+  icon: '<path d="M21 12 14 6v3.5H3v5h11V18z" fill="currentColor"/>',
+  hint: 'Click to place an arrow, such as the way to the next tee.',
+  defaults: { text: 'Next tee', angle: 270, color: '#ffffff', size: 1 },
+  fields: [
+    { key: 'text', label: 'Text', type: 'text' },
+    { key: 'angle', label: 'Pointing direction', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+    { key: 'size', label: 'Size', type: 'range', min: .5, max: 3, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#1b1b1b', '#3dd6a0'] },
+  ],
+  hitRadius: (el, { k }) => Math.max(4, 40 * k * num(props(el).size, 1)),
+  render(el, { k }) {
+    const p = props(el), [x, y] = el.pts[0], L = Math.max(8, 78 * k) * clamp(num(p.size, 1), .5, 3), H = L * .3, hl = H * .9;
+    const rot = num(p.angle, 270) - 90, col = safeColor(p.color, '#ffffff');
+    const pts = [[-L / 2, -H / 2], [L / 2 - hl, -H / 2], [L / 2 - hl, -H * .9], [L / 2, 0], [L / 2 - hl, H * .9], [L / 2 - hl, H / 2], [-L / 2, H / 2]];
+    let s = `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${f3(rot)})"><polygon points="${pts.map(q => f3(q[0]) + ',' + f3(q[1])).join(' ')}" fill="${col}" stroke="#1b1b1b" stroke-width="${f3(1.2 * k)}" stroke-linejoin="round"/></g>`;
+    const t = String(p.text || '');
+    if (t) {
+      let tr = ((rot % 360) + 360) % 360; if (tr > 90 && tr < 270) tr -= 180;
+      const r = rot * Math.PI / 180, cx = x - Math.cos(r) * hl / 2, cy = y - Math.sin(r) * hl / 2;
+      const size = Math.min(H * .55, (L - hl) * .92 / Math.max(1, t.length * .5));
+      s += txt(cx, cy, t, k, { size: size / k, fill: inkOn(col), halo: false, rot: tr, weight: 600, font: 'Arial, Helvetica, sans-serif' });
+    }
+    return s;
+  },
+});
+
+registerType({
+  type: 'tree', label: 'Tree', key: 'r', kind: 'point', sticky: true,
+  icon: '<circle cx="12" cy="11" r="7.5" fill="currentColor"/><circle cx="9.5" cy="8.5" r="2.6" fill="var(--panel)" opacity=".35"/><rect x="11" y="17" width="2" height="4" fill="currentColor"/>',
+  hint: 'Click to drop trees. The tool stays on so you can keep clicking. Press Esc when done.',
+  defaults: { kind: 'deciduous', radius: 3 },
+  fields: [
+    { key: 'kind', label: 'Type', type: 'select', options: [['deciduous', 'Leafy tree'], ['conifer', 'Pine or spruce'], ['bush', 'Bush']] },
+    { key: 'radius', label: 'Canopy radius (m)', type: 'range', min: .5, max: 15, step: .5, unit: ' m', remember: true },
+  ],
+  hitRadius: el => Math.max(.5, num(props(el).radius, 3)),
+  render(el, ctx) {
+    const p = props(el), [x, y] = el.pts[0], R = Math.max(.5, num(p.radius, 3));
+    if (ctx.theme && ctx.theme.treasure) {
+      const k = ctx.k, ink = ctx.theme.ring;
+      let t = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="${ctx.theme.tree}" stroke="${ink}" stroke-width="${f3(1.4 * k)}"${p.kind === 'bush' ? ' opacity=".75"' : ''}/>`;
+      for (let i = 0; i < 3; i++) { const a = -2.4 + i * .9; t += `<path d="M${f3(x + Math.cos(a) * R * .55)} ${f3(y + Math.sin(a) * R * .55)}a${f3(R * .28)} ${f3(R * .28)} 0 0 1 ${f3(R * .4)} ${f3(-R * .05)}" fill="none" stroke="${ink}" stroke-width="${f3(1 * k)}" opacity=".7"/>`; }
+      return t;
+    }
+    if (ctx.theme) return `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="${ctx.theme.tree}"${p.kind === 'bush' ? ' opacity=".7"' : ''}/>`;
+    const k = ctx.k, sh = `<circle cx="${f3(x + R * .22)}" cy="${f3(y + R * .22)}" r="${f3(R)}" fill="rgba(0,0,0,.22)"/>`;
+    if (p.kind === 'conifer') {
+      const pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = i % 2 ? R * .62 : R; pts.push(f3(x + Math.cos(a) * rr) + ',' + f3(y + Math.sin(a) * rr)); }
+      return sh + `<polygon points="${pts.join(' ')}" fill="#1e4a2b" stroke="#12301b" stroke-width="${f3(k)}"/><circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R * .18)}" fill="#3b6b3f"/>`;
+    }
+    if (p.kind === 'bush') return sh + `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="#5c8a36" stroke="#3b5e22" stroke-width="${f3(k)}"/><circle cx="${f3(x - R * .3)}" cy="${f3(y - R * .25)}" r="${f3(R * .45)}" fill="#76a64a"/>`;
+    return sh + `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(R)}" fill="#2d5a26" stroke="#1a3816" stroke-width="${f3(k)}"/><circle cx="${f3(x - R * .28)}" cy="${f3(y - R * .28)}" r="${f3(R * .55)}" fill="#3e7533"/>`;
+  },
+});
+
+registerType({
+  type: 'ob', label: 'OB line', key: 'o', kind: 'line',
+  icon: '<path d="M3 18 21 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 3"/>',
+  hint: 'Click along the OB line. Double-click or press Finish to end.',
+  defaults: { label: 'OB', color: '#e5484d', closed: false, curved: false, ticks: 'none', tickSpacing: 8 },
+  fields: [
+    { key: 'label', label: 'Label', type: 'text' },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#e5484d', '#ffffff', '#f2c230', '#1b1b1b', '#7a4a1f'] },
+    { key: 'ticks', label: 'Tick marks', type: 'select', options: [['none', 'None'], ['left', 'On the left side'], ['right', 'On the right side']], rerender: true },
+    { key: 'tickSpacing', label: 'Tick spacing (m)', type: 'number', min: 2, max: 50, step: 1, showIf: p => p.ticks !== 'none', remember: true },
+    { key: 'closed', label: 'Close into a loop', type: 'checkbox' },
+    { key: 'curved', label: 'Smooth curve', type: 'checkbox' },
+  ],
+  shape: el => { const p = props(el); return { curved: !!p.curved, closed: !!p.closed && el.pts.length > 2 }; },
+  render(el, ctx) {
+    const { k } = ctx, tm = ctx.theme, p = props(el), sh = Types.ob.shape(el), d = pathD(el.pts, sh.curved, sh.closed);
+    const col = safeColor(th(ctx, 'ob', p.color, '#e5484d'), '#e5484d'), smp = samplePath(el.pts, sh.curved, sh.closed), L = polyLen(smp);
+    let s = tm ? '' : `<path d="${d}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="${f3(6 * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f3(3.5 * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (p.ticks === 'left' || p.ticks === 'right') {
+      const sp = Math.max(2, num(p.tickSpacing, 8)), tl = Math.max(.6, 7 * k), sg = p.ticks === 'left' ? 1 : -1;
+      let t = '';
+      for (let dd = sp / 2; dd < L; dd += sp) { const q = pointAtLen(smp, dd); t += `M${f3(q.pt[0])} ${f3(q.pt[1])}l${f3(Math.sin(q.ang) * sg * tl)} ${f3(-Math.cos(q.ang) * sg * tl)}`; }
+      if (t) s += `<path d="${t}" stroke="${col}" stroke-width="${f3(2.6 * k)}" stroke-linecap="round"/>`;
+    }
+    if (p.label && (!tm || tm.obLabel)) { const m = pointAtLen(smp, L / 2); s += txt(m.pt[0] - Math.sin(m.ang) * 12 * k, m.pt[1] + Math.cos(m.ang) * 12 * k, p.label, k, { size: 12, fill: col === '#1b1b1b' ? '#fff' : col }); }
+    return s;
+  },
+});
+
+registerType({
+  type: 'path', label: 'Path or road', key: 'p', kind: 'line', layer: -1, noFit: true,
+  icon: '<path d="M4 20C8 14 6 9 12 8s9-3 8-5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>',
+  hint: 'Click along the path or road. Double-click or press Finish to end.',
+  defaults: { width: 2.5, color: '#b08d5a', curved: true },
+  fields: [
+    { key: 'width', label: 'Width (m)', type: 'range', min: .5, max: 12, step: .5, unit: ' m', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#b08d5a', '#d8c9a8', '#8a8a8a', '#6b4f2a'] },
+    { key: 'curved', label: 'Smooth curve', type: 'checkbox' },
+  ],
+  shape: el => ({ curved: props(el).curved !== false, closed: false }),
+  renderUnder(el, ctx) {
+    const p = props(el); if (el.pts.length < 2) return '';
+    return `<path d="${pathD(el.pts, p.curved !== false, false)}" fill="none" stroke="${safeColor(th(ctx, 'path', p.color, '#b08d5a'), '#b08d5a')}" stroke-width="${f3(Math.max(.3, num(p.width, 2.5)))}" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
+  },
+  render() { return ''; },
+});
+
+const HAZ = {
+  water: { label: 'Water', fill: '#3d8fd8', op: .55, stroke: '#cfe6fa' },
+  brush: { label: 'Thick brush', fill: '#55702c', op: .6, stroke: '#2f4416', hatch: true },
+  sand: { label: 'Sand or gravel', fill: '#d9c08a', op: .65, stroke: '#a88d55' },
+  hazard: { label: 'Hazard', fill: '#f0a93b', op: .4, stroke: '#f0a93b' },
+  ob: { label: 'OB area', fill: '#e5484d', op: .25, stroke: '#e5484d' },
+};
+registerType({
+  type: 'hazard', label: 'Hazard area', key: 'h', kind: 'area',
+  icon: '<path d="M5 9c2-4 9-5 13-2s2 9-2 10-11 2-12-3 0-3 1-5z" fill="currentColor" opacity=".9"/>',
+  hint: 'Click around the area. Click the first point or press Finish to close it.',
+  defaults: { kind: 'water', label: '', showLabel: true, curved: true },
+  fields: [
+    { key: 'kind', label: 'Type', type: 'select', options: Object.entries(HAZ).map(([v, o]) => [v, o.label]) },
+    { key: 'label', label: 'Custom label', type: 'text' },
+    { key: 'showLabel', label: 'Show label', type: 'checkbox' },
+    { key: 'curved', label: 'Smooth edges', type: 'checkbox' },
+  ],
+  shape: el => ({ curved: props(el).curved !== false, closed: true }),
+  render(el, ctx) {
+    const { k } = ctx, p = props(el), hz = HAZ[p.kind] || HAZ.hazard;
+    if (el.pts.length < 3) return `<path d="${pathD(el.pts, false, false)}" stroke="${hz.stroke}" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(4 * k)}" fill="none"/>`;
+    const d = pathD(el.pts, p.curved !== false, true);
+    let s = `<path d="${d}" fill="${hz.fill}" fill-opacity="${hz.op}" stroke="${hz.stroke}" stroke-width="${f3(2 * k)}" stroke-linejoin="round"/>`;
+    if (hz.hatch) s += `<path d="${d}" fill="url(#${ctx.pfx || ''}hatch)" fill-opacity=".7"/>`;
+    if (p.showLabel !== false) { const c = centroid(el.pts); s += txt(c[0], c[1], p.label || hz.label, k, { size: 12 }); }
+    return s;
+  },
+});
+
+registerType({
+  type: 'note', label: 'Text note', key: 'n', kind: 'point',
+  icon: '<path d="M6 6h12M12 6v13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  hint: 'Click to place a text note, then type it in the panel.',
+  defaults: { text: 'Note', size: 'm', color: '#ffffff' },
+  fields: [
+    { key: 'text', label: 'Text', type: 'text' },
+    { key: 'size', label: 'Size', type: 'select', options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#e5484d', '#5ec8ff'] },
+  ],
+  hitRadius: (el, { k }) => 16 * k,
+  render(el, { k }) {
+    const p = props(el), [x, y] = el.pts[0];
+    return txt(x, y, p.text || ' ', k, { size: { s: 11, m: 15, l: 22 }[p.size] || 15, fill: safeColor(p.color, '#fff'), weight: 700 });
+  },
+});
+
+/* Sizes marked remember: true become the starting size for the next element of that type.
+   Kept per person on this device. */
+const LAST_KEY = 'holemapper:lastprops', lastProps = {};
+function startProps(type) { return { ...(lastProps[type] || {}) }; }
+function rememberProp(type, key, v) {
+  if (typeof v !== 'number' || !isFinite(v)) return;
+  (lastProps[type] || (lastProps[type] = {}))[key] = v;
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(lastProps)); } catch (e) { }
+}
+
+const LAYER = { area: 0, line: 1, point: 2 };
+const layerOf = el => { const d = Types[el.type]; return d ? (d.layer ?? LAYER[d.kind] ?? 3) : 3; };
+
+
+/* ============================================================
+   State
+   ============================================================ */
+const KEY = 'holemapper:v1';
+/* Courses on this device: an index plus one record per course.
+   Aerial images stay under holemapper:bg:<holeId>, logos under holemapper:logo:<courseId>. */
+const IDX_KEY = 'holemapper:courses', cKey = id => 'holemapper:c:' + id;
+let COURSES = { active: null, list: [] };
+const logoKey = () => 'holemapper:logo:' + COURSES.active;
+function saveIndex() { try { localStorage.setItem(IDX_KEY, JSON.stringify(COURSES)); } catch (e) { } }
+function initCourses() {
+  try { const o = JSON.parse(localStorage.getItem(IDX_KEY) || 'null'); if (o && Array.isArray(o.list) && o.list.length) COURSES = { active: String(o.active || ''), list: o.list.filter(c => c && typeof c.id === 'string').map(c => ({ id: c.id.slice(0, 64), name: String(c.name || 'Course').slice(0, 80), holes: num(c.holes, 0), updatedAt: num(c.updatedAt, 0) })) }; } catch (e) { }
+  if (!COURSES.list.length) {
+    // First run with courses: move the single course saved by earlier versions into a course record.
+    const id = uid('c'); let old = null, tpl = null;
+    try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
+    try { tpl = JSON.parse(localStorage.getItem('holemapper:template') || 'null'); } catch (e) { }
+    const data = { course: (old && old.course) || { name: 'My course', units: 'm' }, holes: (old && old.holes) || [], template: tpl, source: (old && old.source) || 'local' };
+    try { localStorage.setItem(cKey(id), JSON.stringify(data)); const lg = localStorage.getItem('holemapper:logo'); if (lg) localStorage.setItem('holemapper:logo:' + id, lg); } catch (e) { }
+    COURSES = { active: id, list: [{ id, name: String(data.course.name || 'My course').slice(0, 80), holes: data.holes.length, updatedAt: Date.now() }] };
+    saveIndex();
+  }
+  if (!COURSES.list.some(c => c.id === COURSES.active)) COURSES.active = COURSES.list[0].id;
+}
+function readCourse(id) { try { return JSON.parse(localStorage.getItem(cKey(id)) || 'null'); } catch (e) { return null; } }
+function switchCourse(id, skipSave) {
+  if (!COURSES.list.some(c => c.id === id)) return;
+  if (!skipSave) Store.local();
+  COURSES.active = id; saveIndex();
+  S.logoData = null; S.localBg = {}; S.hist = {}; S.selId = null; S.draft = null; S.calib = []; S.holes = [];
+  if (S.tool === 'bg' || S.tool === 'calib') S.tool = 'select';
+  loadLocal(); loadTemplateLocal();
+  renderAll(true); fitView(); updateUndoBtns();
+}
+function createCourse(name) {
+  Store.local();
+  const id = uid('c'), nm = String(name || 'New course').slice(0, 80);
+  const data = { course: { name: nm, units: S.course.units }, holes: [], template: { ...coreOf(T), basedOn: T.basedOn }, source: 'local' };
+  try { localStorage.setItem(cKey(id), JSON.stringify(data)); } catch (e) { setStatus('This browser’s storage is full. Export and delete a course first.'); return null; }
+  COURSES.list.push({ id, name: nm, holes: 0, updatedAt: Date.now() });
+  switchCourse(id, true);
+  return id;
+}
+function deleteCurrentCourse() {
+  const id = COURSES.active;
+  try { for (const h of S.holes) localStorage.removeItem('holemapper:bg:' + h.id); localStorage.removeItem(cKey(id)); localStorage.removeItem('holemapper:logo:' + id); } catch (e) { }
+  COURSES.list = COURSES.list.filter(c => c.id !== id);
+  if (!COURSES.list.length) { COURSES.active = null; S.course = { name: 'My course', units: S.course.units }; S.holes = []; createCourse('My course'); }
+  else switchCourse(COURSES.list[0].id, true);
+  setStatus('Course deleted');
+}
+let courseDelArmed = false, courseDelTimer = 0;
+function renderCourseMenu() {
+  const m = $('#courseMenu');
+  m.innerHTML = `<div class="menu-list">${COURSES.list.map(c => `<button type="button" class="menu-item ${c.id === COURSES.active ? 'on' : ''}" data-course="${esc(c.id)}" role="menuitemradio" aria-checked="${c.id === COURSES.active}"><b>${esc(c.name)}</b><span>${c.holes} hole${c.holes === 1 ? '' : 's'}</span></button>`).join('')}</div>
+    <hr><button type="button" class="menu-item" data-cact="new" role="menuitem">New course</button>
+    <label class="menu-item" role="menuitem">Import course<input type="file" accept=".json,application/json" class="vh" id="courseImport"></label>
+    <button type="button" class="menu-item" data-cact="export" role="menuitem">Export this course</button>
+    <button type="button" class="menu-item danger" data-cact="delete" role="menuitem">${courseDelArmed ? 'Click again to delete “' + esc(S.course.name) + '”' : 'Delete this course'}</button>`;
+}
+function toggleCourseMenu(open) {
+  const m = $('#courseMenu'), o = open ?? m.hidden;
+  if (o) renderCourseMenu();
+  m.hidden = !o; $('#courseMenuBtn').setAttribute('aria-expanded', String(o));
+}
+const S = {
+  course: { name: 'My course', units: 'm' },
+  holes: [], curId: null, selId: null,
+  tool: 'select', draft: null, hover: null, calib: [],
+  view: { tx: 0, ty: 0, s: 5 },
+  readOnly: false, source: 'local', localBg: {}, hist: {}, mode: 'map', logoData: null,
+};
+const curHole = () => S.holes.find(h => h.id === S.curId) || null;
+const selEl = () => { const h = curHole(); return h && S.selId ? h.elements.find(e => e.id === S.selId) || null : null; };
+/* Hole numbers are short labels like "5" or "5b": sort by the number part, then the letters. */
+const holeNum = v => { const s = String(v ?? '').trim().replace(/\s+/g, '').slice(0, 6); return s || '1'; };
+const holeInt = v => parseInt(v, 10) || 0;
+const fileNum = v => String(v).replace(/[^\w-]/g, '') || 'hole';
+const sortHoles = () => S.holes.sort((a, b) => holeInt(a.number) - holeInt(b.number) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true, sensitivity: 'base' }) || a.id.localeCompare(b.id));
+
+function newHole(n) {
+  return {
+    id: uid('h'), number: holeNum(n), par: 3, name: '', notes: '', distOverride: null, bg: null, updatedAt: Date.now(), sign: { rot: 0, zoom: 1, dx: 0, dy: 0 },
+    elements: [
+      { id: uid(), type: 'tee', pts: [[0, 45]], props: { ...startProps('tee'), angle: 0 } },
+      { id: uid(), type: 'basket', pts: [[0, -45]], props: startProps('basket') },
+    ],
+  };
+}
+function sanitizeEl(e) {
+  if (!e || typeof e.type !== 'string' || !Array.isArray(e.pts)) return null;
+  const pts = e.pts.filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => [+p[0], +p[1]]).slice(0, 500);
+  if (!pts.length) return null;
+  const pr = {};
+  if (e.props && typeof e.props === 'object') for (const [k, v] of Object.entries(e.props)) if (['string', 'number', 'boolean'].includes(typeof v)) pr[k.slice(0, 40)] = typeof v === 'string' ? v.slice(0, 300) : v;
+  return { id: typeof e.id === 'string' ? e.id.slice(0, 64) : uid(), type: e.type.slice(0, 32), pts, props: pr };
+}
+function sanitizeHole(o) {
+  if (!o || typeof o !== 'object' || typeof o.id !== 'string') return null;
+  const h = {
+    id: o.id.slice(0, 64), number: holeNum(o.number), par: clamp(Math.round(num(o.par, 3)), 2, 9),
+    name: String(o.name || '').slice(0, 80), notes: String(o.notes || '').slice(0, 2000),
+    distOverride: (o.distOverride === null || o.distOverride === '' || !isFinite(+o.distOverride)) ? null : Math.max(0, +o.distOverride),
+    elements: [], bg: null, updatedAt: num(o.updatedAt, 0),
+    sign: { rot: clamp(num(o.sign && o.sign.rot, 0), -180, 180), zoom: clamp(num(o.sign && o.sign.zoom, 1), .3, 4), dx: clamp(num(o.sign && o.sign.dx, 0), -1, 1), dy: clamp(num(o.sign && o.sign.dy, 0), -1, 1) },
+  };
+  if (Array.isArray(o.elements)) for (const e of o.elements.slice(0, 2000)) { const s = sanitizeEl(e); if (s) h.elements.push(s); }
+  if (o.bg && typeof o.bg === 'object') {
+    const b = o.bg;
+    h.bg = { x: num(b.x, 0), y: num(b.y, 0), w: Math.max(1, num(b.w, 150)), aspect: Math.max(.05, num(b.aspect, 1)), opacity: clamp(num(b.opacity, .85), 0, 1), assetId: /^[0-9a-f]{32}$/.test(b.assetId || '') ? b.assetId : null, local: !!b.local };
+    if (!h.bg.assetId && !h.bg.local) h.bg = null;
+  }
+  return h;
+}
+function holeDistance(h) {
+  if (h.distOverride != null) return h.distOverride;
+  const fp = h.elements.find(e => e.type === 'flight' && props(e).style !== 'alt' && e.pts.length >= 2);
+  if (fp) return polyLen(samplePath(fp.pts, props(fp).curved !== false, false));
+  const t = h.elements.find(e => e.type === 'tee'), b = h.elements.find(e => e.type === 'basket');
+  return t && b ? dist(t.pts[0], b.pts[0]) : null;
+}
+
+/* ============================================================
+   Sign templates
+   A template is a palette plus layout options. Each hole keeps its
+   own sign framing (extra rotation, zoom, shift) in hole.sign.
+   ============================================================ */
+const PRESETS = {
+  parkland: { label: 'Parkland (dark green)', opacity: .42, colors: { page: '#efefef', title: '#134a3c', frame: '#134a3c', numberBox: '#ffffff', number: '#134a3c', bandText: '#ffffff', notesBox: '#ffffff', notesText: '#3b3b3b', map: '#0e6a59', tree: '#0a5244', fairway: '#ffffff', flight: '#e8743b', ob: '#ffffff', tee: '#3dd6a0', ring: '#ffffff', path: '#b08d5a' } },
+  meadow: { label: 'Meadow (light)', opacity: .5, colors: { page: '#ffffff', title: '#26332b', frame: '#26332b', numberBox: '#ffffff', number: '#26332b', bandText: '#ffffff', notesBox: '#f3f3ef', notesText: '#26332b', map: '#8db36b', tree: '#4f7a3a', fairway: '#f6f2cf', flight: '#ffffff', ob: '#d93a3a', tee: '#4a4a4a', ring: '#ffffff', path: '#d8c9a8' } },
+  night: { label: 'Night (navy and gold)', opacity: .28, colors: { page: '#10182b', title: '#ffffff', frame: '#f2c230', numberBox: '#1b2742', number: '#f2c230', bandText: '#10182b', notesBox: '#1b2742', notesText: '#e8ecf5', map: '#1f3a4f', tree: '#152a3a', fairway: '#9fd3ff', flight: '#f2c230', ob: '#ff6b6b', tee: '#7be0b0', ring: '#ffffff', path: '#5e6b7e' } },
+  lakeside: { label: 'Lakeside (blue)', opacity: .38, colors: { page: '#eaf2f7', title: '#0d3b5c', frame: '#0d3b5c', numberBox: '#ffffff', number: '#0d3b5c', bandText: '#ffffff', notesBox: '#ffffff', notesText: '#22384a', map: '#2f7f9e', tree: '#1f5f78', fairway: '#e6f6ff', flight: '#ffd447', ob: '#ffffff', tee: '#ffd447', ring: '#ffffff', path: '#9fb8c4' } },
+  autumn: { label: 'Autumn (rust and olive)', opacity: .4, colors: { page: '#f3ece0', title: '#6b3212', frame: '#7a3b16', numberBox: '#fff8ee', number: '#7a3b16', bandText: '#fff8ee', notesBox: '#fff8ee', notesText: '#4a2a14', map: '#5f6b2f', tree: '#3f4a1e', fairway: '#f2d79a', flight: '#ffffff', ob: '#ffffff', tee: '#e07a2e', ring: '#fff3d6', path: '#c49a5e' } },
+  winter: { label: 'Winter (snow)', opacity: .9, opts: { flightDash: false }, colors: { page: '#f5f8fa', title: '#1e2a36', frame: '#3a5a78', numberBox: '#ffffff', number: '#3a5a78', bandText: '#ffffff', notesBox: '#ffffff', notesText: '#1e2a36', map: '#dfe8ee', tree: '#5b7a6b', fairway: '#ffffff', flight: '#2f6fd1', ob: '#d6453d', tee: '#3a5a78', ring: '#3a5a78', path: '#b9c6cf' } },
+  club: { label: 'Club red', opacity: .4, colors: { page: '#ffffff', title: '#b3202a', frame: '#b3202a', numberBox: '#ffffff', number: '#b3202a', bandText: '#ffffff', notesBox: '#fff3f2', notesText: '#3a1416', map: '#3f7a3a', tree: '#28552a', fairway: '#ffffff', flight: '#ffffff', ob: '#ff5a5a', tee: '#b3202a', ring: '#ffffff', path: '#c8a46e' } },
+  sunset: { label: 'Sunset (plum and peach)', opacity: .25, colors: { page: '#2b1830', title: '#ffb86b', frame: '#ff7a59', numberBox: '#3a2140', number: '#ffb86b', bandText: '#2b1830', notesBox: '#3a2140', notesText: '#fbe8dc', map: '#4a2a4f', tree: '#341c39', fairway: '#ffb86b', flight: '#ffd166', ob: '#ff7a59', tee: '#ffd166', ring: '#ffd6b8', path: '#7a5a7f' } },
+  ink: { label: 'Black and white (cheap to print)', opacity: 1, opts: { flightDash: false, showArrow: true }, colors: { page: '#ffffff', title: '#111111', frame: '#111111', numberBox: '#ffffff', number: '#111111', bandText: '#ffffff', notesBox: '#ffffff', notesText: '#111111', map: '#ececec', tree: '#bdbdbd', fairway: '#ffffff', flight: '#111111', ob: '#111111', tee: '#111111', ring: '#111111', path: '#d4d4d4' } },
+  pirate: { label: 'Pirate treasure map', opacity: .4, opts: { flightDash: true, showArrow: true, effect: 'treasure', showCompass: true }, layout: { font: 'oldmap', radius: 6, frameW: 6 }, colors: { page: '#e9d3a1', title: '#4a2c12', frame: '#5b3a1a', numberBox: '#f3e2b8', number: '#7a1f12', bandText: '#f3e2b8', notesBox: '#f3e2b8', notesText: '#3d2410', map: '#dcbf86', tree: '#6b7a3a', fairway: '#fff4d6', flight: '#a3241a', ob: '#4a2c12', tee: '#7a1f12', ring: '#4a2c12', path: '#a8824a', mando: '#a3241a' } },
+};
+/* Mando colour per style (red unless the style needs something else). */
+for (const [key, p] of Object.entries(PRESETS)) if (!p.colors.mando) p.colors.mando = { ink: '#111111', night: '#ff4d4d', sunset: '#ff5a4a' }[key] || '#d62828';
+const COLOR_FIELDS = [['mando', 'Mandos'], ['page', 'Page'], ['title', 'Title'], ['frame', 'Frame and par band'], ['numberBox', 'Number box'], ['number', 'Hole number'], ['bandText', 'Par text'], ['notesBox', 'Notes box'], ['notesText', 'Notes text'], ['map', 'Map ground'], ['tree', 'Trees'], ['fairway', 'Fairway'], ['flight', 'Flight line'], ['ob', 'OB lines'], ['tee', 'Tee pad'], ['ring', 'Circle'], ['path', 'Paths']];
+const FONTS = {
+  arial: ['Arial', 'Arial, Helvetica, sans-serif'],
+  verdana: ['Verdana (wide)', 'Verdana, Geneva, sans-serif'],
+  trebuchet: ['Trebuchet (soft)', '"Trebuchet MS", Tahoma, sans-serif'],
+  georgia: ['Georgia (serif)', 'Georgia, "Times New Roman", serif'],
+  impact: ['Impact (heavy)', 'Impact, "Arial Black", sans-serif'],
+  oldmap: ['Old map (serif italic)', 'Georgia, "Times New Roman", serif', 'italic'],
+};
+const pct = v => Math.round(v * 100) + '%';
+const SG_FMT = { rot: v => Math.round(v) + '°', zoom: pct, dx: v => Math.round(v * 100), dy: v => Math.round(v * 100) };
+const TP_FMT = { aerialOpacity: pct, fairwayOpacity: pct, labelScale: v => (+v).toFixed(1) + '×', padding: pct };
+const TL_FMT = { headerH: v => Math.round(v), colW: v => Math.round(v), frameW: v => Math.round(v), radius: v => Math.round(v), numberScale: pct, notesSize: v => Math.round(v) };
+const LAYOUT_DEFAULT = { mapSide: 'right', showHeader: true, headerH: 258, titleAlign: 'left', colW: 253, frameW: 10, radius: 16, font: 'arial', numberScale: 1, parLabel: 'PAR', showDistance: true, notesSize: 28 };
+function defaultTemplate() {
+  return { preset: 'parkland', colors: { ...PRESETS.parkland.colors }, fairwayOpacity: PRESETS.parkland.opacity, title: '', footer: '', logoAssetId: null, logoLocal: false, logoAspect: 1, flightDash: true, showArrow: false, showLengths: false, showRingLabel: false, showObLabels: false, showAerial: false, aerialOpacity: .55, labelScale: 2.2, rotation: 'auto', padding: .08, effect: 'none', showCompass: false, layout: { ...LAYOUT_DEFAULT }, basedOn: null };
+}
+let T = defaultTemplate();
+function sanitizeTemplate(o) {
+  const d = defaultTemplate(); if (!o || typeof o !== 'object') return d;
+  const t = { ...d, colors: { ...d.colors } };
+  for (const k of Object.keys(d.colors)) t.colors[k] = safeColor(o.colors && o.colors[k], d.colors[k]);
+  for (const k of ['flightDash', 'showArrow', 'showLengths', 'showRingLabel', 'showObLabels', 'showAerial', 'logoLocal', 'showCompass']) if (typeof o[k] === 'boolean') t[k] = o[k];
+  t.title = String(o.title || '').slice(0, 80); t.footer = String(o.footer || '').slice(0, 120);
+  t.preset = (PRESETS[o.preset] || o.preset === 'custom') ? o.preset : d.preset;
+  t.fairwayOpacity = clamp(num(o.fairwayOpacity, d.fairwayOpacity), 0, 1);
+  t.aerialOpacity = clamp(num(o.aerialOpacity, d.aerialOpacity), 0, 1);
+  t.labelScale = clamp(num(o.labelScale, d.labelScale), .6, 4);
+  t.padding = clamp(num(o.padding, d.padding), 0, .4);
+  t.logoAspect = clamp(num(o.logoAspect, 1), .05, 20);
+  t.rotation = o.rotation === 'north' ? 'north' : 'auto';
+  t.effect = o.effect === 'treasure' ? 'treasure' : 'none';
+  t.logoAssetId = /^[0-9a-f]{32}$/.test(o.logoAssetId || '') ? o.logoAssetId : null;
+  const L = (o.layout && typeof o.layout === 'object') ? o.layout : {};
+  t.layout = {
+    mapSide: L.mapSide === 'left' ? 'left' : 'right',
+    showHeader: typeof L.showHeader === 'boolean' ? L.showHeader : true,
+    headerH: clamp(num(L.headerH, 258), 140, 420),
+    titleAlign: L.titleAlign === 'center' ? 'center' : 'left',
+    colW: clamp(num(L.colW, 253), 180, 380),
+    frameW: clamp(num(L.frameW, 10), 0, 24),
+    radius: clamp(num(L.radius, 16), 0, 48),
+    font: FONTS[L.font] ? L.font : 'arial',
+    numberScale: clamp(num(L.numberScale, 1), .5, 1.4),
+    parLabel: String(L.parLabel ?? 'PAR').slice(0, 12),
+    showDistance: typeof L.showDistance === 'boolean' ? L.showDistance : true,
+    notesSize: clamp(num(L.notesSize, 28), 16, 44),
+  };
+  t.basedOn = typeof o.basedOn === 'string' ? o.basedOn.slice(0, 64) : null;
+  return t;
+}
+function loadTemplateLocal() { const o = readCourse(COURSES.active); T = sanitizeTemplate(o && o.template); }
+
+/* ---------- saved template library (shared with the course) ----------
+   A saved template holds the look only: colors, layout and symbol options.
+   Course content (title, logo, footer) stays when you switch. */
+let LIB = [];
+const CONTENT_KEYS = ['title', 'footer', 'logoAssetId', 'logoLocal', 'logoAspect', 'basedOn'];
+function coreOf(t) { const c = JSON.parse(JSON.stringify(t)); for (const k of CONTENT_KEYS) delete c[k]; return c; }
+function applyCore(core, id) { const keep = {}; for (const k of CONTENT_KEYS) keep[k] = T[k]; T = sanitizeTemplate({ ...core, ...keep, basedOn: id || null }); }
+function sanitizeLib(a) { return (Array.isArray(a) ? a : []).slice(0, 40).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id.slice(0, 64), name: String(x.name || 'Template').slice(0, 60), t: coreOf(sanitizeTemplate(x.t)) })); }
+function loadLibLocal() { try { LIB = sanitizeLib(JSON.parse(localStorage.getItem('holemapper:tpllib') || '[]')); } catch (e) { LIB = []; } }
+const libItem = id => LIB.find(x => x.id === id);
+const canonical = t => JSON.stringify(coreOf(sanitizeTemplate(t)));
+function tplDirty() { const it = T.basedOn && libItem(T.basedOn); return it ? canonical(T) !== canonical(it.t) : false; }
+const slugify = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template';
+let tplDelArmed = null, tplDelTimer = 0;
+function updateTplStatus() {
+  const m = $('#tplMeta'); if (!m) return;
+  const cur = T.basedOn && libItem(T.basedOn), dirty = tplDirty();
+  m.textContent = cur ? `Using “${cur.name}”${dirty ? ', with unsaved changes' : ''}.` : 'Save your design to reuse it, or to switch between looks.';
+  document.querySelectorAll('#side [data-act="tplupdate"]').forEach(x => { x.hidden = !(dirty && x.dataset.id === T.basedOn); });
+}
+async function importTemplate(file) {
+  try {
+    const o = JSON.parse(await file.text()), core = o && (o.template || o.t);
+    if (!core || typeof core !== 'object') throw new Error('no template');
+    const it = { id: uid('t'), name: String(o.name || file.name.replace(/\.json$/i, '') || 'Imported').slice(0, 60), t: coreOf(sanitizeTemplate(core)) };
+    LIB.push(it); applyCore(it.t, it.id); Store.saveLib(); Store.saveTemplate(); renderSide(true); renderSign();
+    setStatus(`Imported template “${it.name}”`);
+  } catch (e) { setStatus('That file isn’t a template export.'); }
+}
+
+function logoSrc() {
+  if (T.logoAssetId) return '/_blob/' + T.logoAssetId;
+  if (T.logoLocal) {
+    if (S.logoData == null) { try { S.logoData = localStorage.getItem(logoKey()) || ''; } catch (e) { S.logoData = ''; } }
+    return S.logoData && S.logoData.startsWith('data:image/') ? S.logoData : null;
+  }
+  return null;
+}
+function themeOf() {
+  const c = T.colors;
+  return { treasure: T.effect === 'treasure', mando: c.mando, tee: c.tee, ring: c.ring, flight: c.flight, ob: c.ob, tree: c.tree, path: c.path, fairway: c.fairway, fairwayOpacity: T.fairwayOpacity, flightDash: T.flightDash, arrow: T.showArrow, lengths: T.showLengths, ringLabel: T.showRingLabel, obLabel: T.showObLabels };
+}
+
+const SW = 924, SH = 1307;
+/* Where everything sits on the sign, from the template layout. */
+function signLayout() {
+  const L = T.layout, M = 52, G = 30, bottom = SH - 49, top = L.showHeader ? L.headerH : M;
+  const colW = L.colW, mapW = SW - 2 * M - G - colW;
+  const colX = L.mapSide === 'right' ? M : M + mapW + G, mapX = L.mapSide === 'right' ? M + colW + G : M;
+  return { top, bottom, colX, colW, map: { x: mapX, y: top, w: mapW, h: (T.footer ? bottom - 100 : bottom) - top }, footerX: mapX + 4, footerY: bottom - 46 };
+}
+/* Rotate a copy of the hole around c. Points move; angle props listed in angleKeys turn with them,
+   so labels stay upright while tees, mandos and arrows keep pointing the right way. */
+function rotatedHole(h, theta, c) {
+  const r = theta * Math.PI / 180, co = Math.cos(r), si = Math.sin(r);
+  const rot = p => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co];
+  return {
+    ...h, bg: null,
+    elements: h.elements.map(e => {
+      const d = Types[e.type], pr = { ...e.props };
+      for (const key of (d && d.angleKeys) || []) pr[key] = (((num(props(e)[key], 0) + theta) % 360) + 360) % 360;
+      return { ...e, pts: e.pts.map(rot), props: pr };
+    }),
+  };
+}
+function signTransform(h, B) {
+  const t = h.elements.find(e => e.type === 'tee'), b = h.elements.find(e => e.type === 'basket');
+  let auto = 0;
+  if (T.rotation === 'auto' && t && b) auto = -90 - Math.atan2(b.pts[0][1] - t.pts[0][1], b.pts[0][0] - t.pts[0][0]) * 180 / Math.PI;
+  const theta = auto + num(h.sign.rot, 0);
+  const b0 = bounds(h) || { x0: -50, y0: -50, x1: 50, y1: 50 }, c = [(b0.x0 + b0.x1) / 2, (b0.y0 + b0.y1) / 2];
+  const rh = rotatedHole(h, theta, c), rb = bounds(rh) || b0;
+  const bw = Math.max(10, rb.x1 - rb.x0), bh = Math.max(10, rb.y1 - rb.y0);
+  const s = Math.min(B.w * (1 - 2 * T.padding) / bw, B.h * (1 - 2 * T.padding) / bh) * h.sign.zoom;
+  return { theta, c, rh, s, ox: B.x + B.w / 2 - (rb.x0 + rb.x1) / 2 * s + h.sign.dx * B.w, oy: B.y + B.h / 2 - (rb.y0 + rb.y1) / 2 * s - h.sign.dy * B.h };
+}
+const mctx = document.createElement('canvas').getContext('2d');
+function wrapText(text, font, maxW) {
+  mctx.font = font; const out = [];
+  for (const para of String(text || '').split('\n')) {
+    if (!para.trim()) { out.push(''); continue; }
+    let line = '';
+    for (const w of para.trim().split(/\s+/)) { const t2 = line ? line + ' ' + w : w; if (mctx.measureText(t2).width > maxW && line) { out.push(line); line = w; } else line = t2; }
+    out.push(line);
+  }
+  return out;
+}
+const fitSize = (text, font, maxW, maxSize) => { mctx.font = `700 100px ${font}`; return Math.min(maxSize, 100 * maxW / (mctx.measureText(String(text)).width || 1)); };
+function signSVG(h, o = {}) {
+  const c = T.colors, L = T.layout, G = signLayout(), B = G.map, tf = signTransform(h, B), k = T.labelScale / tf.s, pfx = o.pfx || 's';
+  const F = FONTS[L.font][1], FS = FONTS[L.font][2] || 'normal', Fa = esc(F), R = L.radius, fw = L.frameW, ctx = { k, hole: h, theme: themeOf(), export: true, pfx };
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}"${o.w ? ` width="${o.w}" height="${o.h}"` : ''} role="img" aria-label="Sign for hole ${esc(h.number)}">`;
+  s += `<defs>${defsHTML(k, pfx)}${T.effect === 'treasure' ? agedDefs(pfx) : ''}<clipPath id="${pfx}clip"><rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="${R}"/></clipPath></defs>`;
+  s += `<rect width="${SW}" height="${SH}" fill="${c.page}"/>`;
+  if (L.showHeader) {
+    const title = T.title || S.course.name || '', cy = (G.top - 40) / 2 + 10, lh = Math.min(150, G.top - 90);
+    let tx = 60;
+    if (o.logo && lh > 30) { const lw = Math.min(300, lh / T.logoAspect); s += `<image href="${esc(o.logo)}" x="60" y="${f3(cy - lh / 2)}" width="${f3(lw)}" height="${f3(lh)}" preserveAspectRatio="xMidYMid meet"/>`; tx += lw + 28; }
+    const avail = SW - 50 - tx, ts = fitSize(title, F, avail, Math.min(80, (G.top - 60) * .55));
+    const center = L.titleAlign === 'center';
+    s += `<text x="${f3(center ? tx + avail / 2 : tx)}" y="${f3(cy)}" font-size="${f3(ts)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle" text-anchor="${center ? 'middle' : 'start'}">${esc(title)}</text>`;
+  }
+  const cx0 = G.colX, cw = G.colW, inner = cw - 2 * fw, mid = cx0 + cw / 2, nbH = 212;
+  s += `<rect x="${cx0}" y="${G.top}" width="${cw}" height="${G.bottom - G.top}" rx="${R + 2}" fill="${c.frame}"/>`;
+  s += `<rect x="${cx0 + fw}" y="${G.top + fw}" width="${inner}" height="${nbH}" rx="${Math.max(0, R - 4)}" fill="${c.numberBox}"/>`;
+  const nsz = Math.min(fitSize(h.number, F, inner - 24, (String(h.number).length > 1 ? 150 : 178) * L.numberScale), nbH * .85);
+  s += `<text x="${f3(mid)}" y="${f3(G.top + fw + nbH / 2 + 2)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
+  const bandY = G.top + fw + nbH, parText = (L.parLabel ? L.parLabel + ' ' : '') + h.par;
+  s += `<text x="${f3(mid)}" y="${f3(bandY + 65)}" font-size="${f3(fitSize(parText, F, inner - 8, 74))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(parText)}</text>`;
+  const d = holeDistance(h);
+  if (L.showDistance && d != null) s += `<text x="${f3(mid)}" y="${f3(bandY + 133)}" font-size="${f3(fitSize(fmt(d), F, inner - 8, 58))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(fmt(d))}</text>`;
+  const nY = bandY + (L.showDistance ? 172 : 112) - (10 - fw), nH = G.bottom - fw - nY;
+  if (nH > 40) {
+    s += `<rect x="${cx0 + fw}" y="${f3(nY)}" width="${inner}" height="${f3(nH)}" rx="${Math.max(0, R - 4)}" fill="${c.notesBox}"/>`;
+    const ns = L.notesSize, lhgt = ns * 1.18, maxLines = Math.max(0, Math.floor((nH - 28) / lhgt));
+    wrapText(h.notes, `${ns}px ${F}`, inner - 28).slice(0, maxLines).forEach((ln, i) => { if (ln) s += `<text x="${cx0 + fw + 14}" y="${f3(nY + 14 + ns * .9 + i * lhgt)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
+  }
+  s += `<g clip-path="url(#${pfx}clip)"><rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="${c.map}"/>`;
+  if (T.showAerial && o.aerial && h.bg) s += `<g transform="translate(${f3(tf.ox)} ${f3(tf.oy)}) scale(${f3(tf.s)})"><g transform="rotate(${f3(tf.theta)} ${f3(tf.c[0])} ${f3(tf.c[1])})"><image href="${esc(o.aerial)}" x="${f3(h.bg.x)}" y="${f3(h.bg.y)}" width="${f3(h.bg.w)}" height="${f3(h.bg.w * h.bg.aspect)}" opacity="${T.aerialOpacity}" preserveAspectRatio="none"/></g></g>`;
+  s += `<g transform="translate(${f3(tf.ox)} ${f3(tf.oy)}) scale(${f3(tf.s)})">${elementsSVG(tf.rh.elements, ctx, null)}</g>`;
+  if (T.effect === 'treasure') s += `<rect x="${B.x + 9}" y="${B.y + 9}" width="${B.w - 18}" height="${B.h - 18}" rx="${Math.max(0, R - 6)}" fill="none" stroke="${c.title}" stroke-width="1.5"/><rect x="${B.x + 15}" y="${B.y + 15}" width="${B.w - 30}" height="${B.h - 30}" rx="${Math.max(0, R - 9)}" fill="none" stroke="${c.title}" stroke-width="3"/>`;
+  if (T.showCompass) s += compassRose(B.x + (T.layout.mapSide === 'right' ? B.w - 72 : 72), B.y + B.h - 78, 46, tf.theta, c);
+  s += `</g>`;
+  if (T.footer) s += `<text x="${G.footerX}" y="${G.footerY}" font-size="26" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle">${esc(T.footer)}</text>`;
+  if (T.effect === 'treasure') s += `<rect width="${SW}" height="${SH}" filter="url(#${pfx}stain)"/><rect width="${SW}" height="${SH}" filter="url(#${pfx}grain)"/><rect width="${SW}" height="${SH}" fill="url(#${pfx}vig)"/>`;
+  return s + '</svg>';
+}
+/* Old treasure-map paper: blotchy stains, fine grain and darkened edges. */
+function agedDefs(pfx) {
+  return `<filter id="${pfx}stain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="4" seed="4"/><feColorMatrix values="0 0 0 0 0.36  0 0 0 0 0.22  0 0 0 0 0.08  0 0 0 1.3 -0.58"/></filter>
+  <filter id="${pfx}grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11"/><feColorMatrix values="0 0 0 0 0.3  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.42 -0.14"/></filter>
+  <radialGradient id="${pfx}vig" cx="50%" cy="50%" r="75%"><stop offset="58%" stop-color="#5b3a1a" stop-opacity="0"/><stop offset="100%" stop-color="#3d2410" stop-opacity=".6"/></radialGradient>`;
+}
+/* Compass rose pointing to real north on the turned map. */
+function compassRose(cx, cy, r, theta, c) {
+  const ink = c.ring, fill = c.map;
+  let s = `<g transform="rotate(${f3(theta)} ${f3(cx)} ${f3(cy)})"><circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r * .72)}" fill="none" stroke="${ink}" stroke-width="1.5"/><circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r * .62)}" fill="none" stroke="${ink}" stroke-width="1"/>`;
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 - Math.PI / 2, L = i % 2 ? r * .58 : r, w = i % 2 ? r * .1 : r * .15;
+    const tip = [cx + Math.cos(a) * L, cy + Math.sin(a) * L], l = [cx + Math.cos(a - Math.PI / 2) * w, cy + Math.sin(a - Math.PI / 2) * w], rr = [cx + Math.cos(a + Math.PI / 2) * w, cy + Math.sin(a + Math.PI / 2) * w];
+    const P = q => f3(q[0]) + ',' + f3(q[1]);
+    s += `<polygon points="${P(tip)} ${P(l)} ${f3(cx)},${f3(cy)}" fill="${ink}"/><polygon points="${P(tip)} ${f3(cx)},${f3(cy)} ${P(rr)}" fill="${fill}" stroke="${ink}" stroke-width="1"/>`;
+  }
+  const na = (theta - 90) * Math.PI / 180;
+  s += `</g><text x="${f3(cx + Math.cos(na) * (r + 16))}" y="${f3(cy + Math.sin(na) * (r + 16))}" font-size="24" font-weight="700" font-family="Georgia, serif" fill="${c.flight}" text-anchor="middle" dominant-baseline="central">N</text>`;
+  return s;
+}
+let signRaf = 0;
+function renderSign() {
+  if (S.mode !== 'sign' || signRaf) return;
+  signRaf = requestAnimationFrame(() => {
+    signRaf = 0;
+    const v = $('#signView'), h = curHole();
+    v.innerHTML = h ? signSVG(h, { logo: logoSrc(), aerial: bgSrc(h), pfx: 'sv' }) : '<p class="empty">Add a hole to make a sign.</p>';
+  });
+}
+function setMode(m) {
+  S.mode = m === 'sign' ? 'sign' : 'map';
+  S.draft = null; S.calib = [];
+  if (S.mode === 'sign') S.tool = 'select';
+  $('#stage').classList.toggle('signmode', S.mode === 'sign');
+  $('#signView').hidden = S.mode !== 'sign';
+  renderAll(true);
+  if (S.mode === 'map') requestAnimationFrame(fitView);
+}
+function renderSignSide() {
+  const side = $('#side'), h = curHole(), ro = S.readOnly, dis = ro ? 'disabled' : '', tab = S.signTab || 'hole';
+  if (!h) { side.innerHTML = '<p class="empty">Add a hole to make a sign.</p>'; return; }
+  const rng = (attr, label, min, max, step, val, f) => `<label class="fld"><span>${label} <output>${f(val)}</output></span><input type="range" ${attr} min="${min}" max="${max}" step="${step}" value="${val}" ${dis}></label>`;
+  const chk = (attr, val, label) => `<label class="chk"><input type="checkbox" ${attr} ${val ? 'checked' : ''} ${dis}>${label}</label>`;
+  const sel = (attr, label, opts, val) => `<label class="fld"><span>${label}</span><select ${attr} ${dis}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const tchk = (key, label) => chk(`data-tp="${key}"`, T[key], label);
+  let html = `<div class="seg tabs" role="tablist" aria-label="Sign options"><button type="button" role="tab" data-act="tab" data-tab="hole" aria-selected="${tab === 'hole'}" aria-pressed="${tab === 'hole'}">This hole</button><button type="button" role="tab" data-act="tab" data-tab="template" aria-selected="${tab === 'template'}" aria-pressed="${tab === 'template'}">Template editor</button></div>`;
+  if (tab === 'hole') {
+    html += `<section class="card"><div class="card-head"><h2>Sign for hole ${esc(h.number)}</h2>${ro ? '' : '<button class="btn small" data-act="signreset">Reset view</button>'}</div>
+      <p class="meta">${T.rotation === 'auto' ? 'The map turns so the tee is at the bottom and the basket at the top, then fits the frame.' : 'The map keeps north up and fits the frame.'} Fine-tune it here.</p>
+      ${rng('data-sg="rot"', 'Extra rotation', -180, 180, 1, h.sign.rot, SG_FMT.rot)}
+      ${rng('data-sg="zoom"', 'Zoom', .4, 3, .05, h.sign.zoom, SG_FMT.zoom)}
+      <div class="row2">${rng('data-sg="dx"', 'Shift sideways', -.5, .5, .01, h.sign.dx, SG_FMT.dx)}${rng('data-sg="dy"', 'Shift up or down', -.5, .5, .01, h.sign.dy, SG_FMT.dy)}</div>
+      <div class="row2"><label class="fld"><span>Par</span><input type="number" min="2" max="9" data-hf="par" value="${h.par}" ${dis}></label><label class="fld"><span>Distance (${S.course.units})</span><input type="number" min="0" data-hf="distOverride" value="${h.distOverride == null ? '' : Math.round(toUnits(h.distOverride))}" placeholder="Auto" ${dis}></label></div>
+      <label class="fld"><span>Sign text (rules and notes)</span><textarea rows="5" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
+      <div class="btnrow">${canSave() ? '<button class="btn primary" data-act="signpng">Save sign as PNG</button>' : ''}${canSave() && window.jspdf ? '<button class="btn" data-act="signpdf">Save all signs as PDF</button>' : ''}</div>
+    </section>
+    <section class="card quiet"><p>Change how every sign looks in the Template editor tab. Add drop zones, direction arrows, paths and OB tick marks in map view.</p></section>`;
+    side.innerHTML = html; return;
+  }
+  const L = T.layout, cur = T.basedOn && libItem(T.basedOn), dirty = tplDirty();
+  html += `<section class="card"><h2>Templates</h2>
+    <p class="meta" id="tplMeta">${cur ? `Using “${esc(cur.name)}”${dirty ? ', with unsaved changes' : ''}.` : 'Save your design to reuse it, or to switch between looks.'}</p>
+    ${LIB.length ? `<ul class="tpllist">${LIB.map(it => `<li class="${it.id === T.basedOn ? 'on' : ''}">
+      <input type="text" maxlength="60" data-tplname="${esc(it.id)}" value="${esc(it.name)}" aria-label="Template name" ${dis}>
+      ${ro ? '' : `<div class="btnrow"><button class="btn small" data-act="tplapply" data-id="${esc(it.id)}">${it.id === T.basedOn ? 'Revert' : 'Use'}</button><button class="btn small primary" data-act="tplupdate" data-id="${esc(it.id)}" ${it.id === T.basedOn && dirty ? '' : 'hidden'}>Save changes</button><button class="btn small" data-act="tpldup" data-id="${esc(it.id)}">Duplicate</button>${canSave() ? `<button class="btn small" data-act="tplexport" data-id="${esc(it.id)}">Export</button>` : ''}<button class="btn small danger" data-act="tpldel" data-id="${esc(it.id)}">${tplDelArmed === it.id ? 'Click again to delete' : 'Delete'}</button></div>`}
+    </li>`).join('')}</ul>` : ''}
+    ${ro ? '' : `<div class="row2"><label class="fld"><span>New template name</span><input type="text" id="tplName" maxlength="60" placeholder="e.g. Downlake 2026"></label><div style="display:flex;align-items:flex-end"><button class="btn primary" data-act="tplsave">Save as new</button></div></div>
+    <div class="btnrow"><label class="btn small">Import template<input type="file" accept=".json,application/json" class="vh" data-act="tplimport"></label></div>`}
+  </section>`;
+  html += `<section class="card"><h2>Course details</h2><p class="meta">Kept when you switch templates.</p>
+    <label class="fld"><span>Title</span><input type="text" maxlength="80" data-tp="title" value="${esc(T.title)}" placeholder="${esc(S.course.name)}" ${dis}></label>
+    ${ro ? '' : `<div class="fld"><span>Logo</span><div class="btnrow"><label class="btn small">${logoSrc() ? 'Replace logo' : 'Add logo'}<input type="file" accept="image/*" class="vh" data-act="logofile"></label>${logoSrc() ? '<button class="btn small danger" data-act="logoremove">Remove</button>' : ''}</div></div>`}
+    <label class="fld"><span>Footer text</span><input type="text" maxlength="120" data-tp="footer" value="${esc(T.footer)}" placeholder="Club website or sponsor" ${dis}></label>
+  </section>`;
+  html += `<section class="card"><h2>Layout</h2>
+    ${sel('data-tl="mapSide"', 'Map position', [['right', 'Map on the right'], ['left', 'Map on the left']], L.mapSide)}
+    ${chk('data-tl="showHeader"', L.showHeader, 'Show header with title and logo')}
+    ${L.showHeader ? rng('data-tl="headerH"', 'Header height', 140, 420, 2, L.headerH, TL_FMT.headerH) + sel('data-tl="titleAlign"', 'Title alignment', [['left', 'Left'], ['center', 'Centered']], L.titleAlign) : ''}
+    ${rng('data-tl="colW"', 'Info column width', 180, 380, 1, L.colW, TL_FMT.colW)}
+    ${rng('data-tl="frameW"', 'Frame thickness', 0, 24, 1, L.frameW, TL_FMT.frameW)}
+    ${rng('data-tl="radius"', 'Corner rounding', 0, 48, 1, L.radius, TL_FMT.radius)}
+    ${sel('data-tl="font"', 'Typeface', Object.entries(FONTS).map(([v, f]) => [v, f[0]]), L.font)}
+    ${rng('data-tl="numberScale"', 'Hole number size', .5, 1.4, .05, L.numberScale, TL_FMT.numberScale)}
+    <label class="fld"><span>Par label</span><input type="text" maxlength="12" data-tl="parLabel" value="${esc(L.parLabel)}" placeholder="Empty shows only the number" ${dis}></label>
+    ${chk('data-tl="showDistance"', L.showDistance, 'Show distance')}
+    ${rng('data-tl="notesSize"', 'Sign text size', 16, 44, 1, L.notesSize, TL_FMT.notesSize)}
+    ${rng('data-tp="padding"', 'Margin around the hole', 0, .4, .01, T.padding, TP_FMT.padding)}
+  </section>`;
+  html += `<section class="card"><h2>Colors</h2>
+    <div class="fld"><span>Starting style${T.preset === 'custom' ? ' <output>Custom colors</output>' : ''}</span><div class="presets" role="radiogroup" aria-label="Color style">${Object.entries(PRESETS).map(([v, p]) => `<button type="button" class="preset ${T.preset === v ? 'on' : ''}" data-act="preset" data-preset="${v}" role="radio" aria-checked="${T.preset === v}" ${dis}><span class="pv" style="background:${p.colors.page}"><i style="background:${p.colors.frame}"></i><i style="background:${p.colors.map}"></i><b style="background:${p.colors.flight}"></b></span>${esc(p.label)}</button>`).join('')}</div></div>
+    ${rng('data-tp="fairwayOpacity"', 'Fairway strength', 0, 1, .02, T.fairwayOpacity, TP_FMT.fairwayOpacity)}
+    ${sel('data-tp="effect"', 'Paper effect', [['none', 'None'], ['treasure', 'Old treasure map (stains, worn edges)']], T.effect)}
+    <div class="clrgrid">${COLOR_FIELDS.map(([key, l]) => `<label class="clr"><input type="color" data-tc="${key}" value="${T.colors[key]}" ${dis}>${esc(l)}</label>`).join('')}</div>
+  </section>`;
+  html += `<section class="card"><h2>Map and symbols</h2>
+    ${sel('data-tp="rotation"', 'Map direction', [['auto', 'Tee at bottom, basket at top'], ['north', 'North up']], T.rotation)}
+    ${tchk('flightDash', 'Dashed flight line')}${tchk('showArrow', 'Arrowhead on flight line')}${tchk('showLengths', 'Show line lengths')}${tchk('showRingLabel', 'Label circles')}${tchk('showObLabels', 'Label OB lines')}${tchk('showAerial', 'Show aerial image')}${tchk('showCompass', 'Compass rose')}
+    ${T.showAerial ? rng('data-tp="aerialOpacity"', 'Aerial image strength', 0, 1, .05, T.aerialOpacity, TP_FMT.aerialOpacity) : ''}
+    ${rng('data-tp="labelScale"', 'Symbol and label size', .6, 4, .1, T.labelScale, TP_FMT.labelScale)}
+  </section>`;
+  side.innerHTML = html;
+}
+function onSignInput(t, h) {
+  if (t.dataset.tplname) { const it = libItem(t.dataset.tplname); if (it) { it.name = t.value.slice(0, 60) || 'Template'; Store.saveLib(); updateTplStatus(); } return true; }
+  if (t.dataset.tl) {
+    const key = t.dataset.tl;
+    if (t.type === 'checkbox') { T.layout[key] = t.checked; renderSide(true); }
+    else if (t.type === 'range') { const v = parseFloat(t.value); if (!isFinite(v)) return true; T.layout[key] = v; const out = t.parentElement.querySelector('output'); if (out && TL_FMT[key]) out.textContent = TL_FMT[key](v); }
+    else T.layout[key] = t.value.slice(0, 12);
+    T.layout = sanitizeTemplate(T).layout;
+    Store.saveTemplate(); renderSign(); updateTplStatus(); return true;
+  }
+  if (t.dataset.tp) {
+    const key = t.dataset.tp;
+    if (t.type === 'checkbox') { T[key] = t.checked; if (key === 'showAerial') renderSide(true); }
+    else if (t.type === 'range' || t.type === 'number') {
+      const v = parseFloat(t.value); if (!isFinite(v)) return true; T[key] = v;
+      const out = t.parentElement.querySelector('output'); if (out && TP_FMT[key]) out.textContent = TP_FMT[key](v);
+    }
+    else if (key === 'rotation') { T.rotation = t.value === 'north' ? 'north' : 'auto'; }
+    else T[key] = t.value.slice(0, 120);
+    Store.saveTemplate(); renderSign(); updateTplStatus(); return true;
+  }
+  if (t.dataset.tc) {
+    T.colors[t.dataset.tc] = safeColor(t.value, T.colors[t.dataset.tc]); T.preset = 'custom';
+    document.querySelectorAll('#side .preset.on').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); });
+    Store.saveTemplate(); renderSign(); updateTplStatus(); return true;
+  }
+  if (t.dataset.sg && h) {
+    histFromFocus();
+    const v = parseFloat(t.value); if (!isFinite(v)) return true;
+    h.sign[t.dataset.sg] = v;
+    const out = t.parentElement.querySelector('output'); if (out) out.textContent = SG_FMT[t.dataset.sg](v);
+    persist(h); renderSign(); return true;
+  }
+  return false;
+}
+const imgData = {};
+async function toDataURL(src, type) {
+  if (!src) return null;
+  if (src.startsWith('data:')) return src;
+  if (imgData[src]) return imgData[src];
+  const im = await loadImg(src), cv = document.createElement('canvas');
+  cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0);
+  return (imgData[src] = cv.toDataURL(type, .9));
+}
+async function signCanvas(h, scale) {
+  const logo = await toDataURL(logoSrc(), 'image/png').catch(() => null);
+  const aerial = T.showAerial ? await toDataURL(bgSrc(h), 'image/jpeg').catch(() => null) : null;
+  const W = Math.round(SW * scale), H = Math.round(SH * scale);
+  const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(signSVG(h, { logo, aerial, w: W, h: H, pfx: 'x' })));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(im, 0, 0, W, H);
+  return cv;
+}
+const courseSlug = () => (S.course.name || 'course').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
+async function exportSignPNG() {
+  const h = curHole(); if (!h) return;
+  const prev = $('#status').textContent; setStatus('Drawing sign…');
+  try { const cv = await signCanvas(h, 2), blob = await new Promise(r => cv.toBlob(r, 'image/png')); setStatus(prev); if (blob) saveFile(`hole-${fileNum(h.number)}-sign.png`, blob); }
+  catch (e) { setStatus('Couldn’t draw the sign.'); }
+}
+async function exportSignPDF() {
+  if (!window.jspdf || !S.holes.length) return;
+  const prev = $('#status').textContent;
+  try {
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    for (let i = 0; i < S.holes.length; i++) {
+      setStatus(`Drawing sign ${i + 1} of ${S.holes.length}…`);
+      const cv = await signCanvas(S.holes[i], 1.8);
+      if (i) doc.addPage();
+      doc.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 210, 297);
+    }
+    setStatus(prev);
+    saveFile(courseSlug() + '-signs.pdf', doc.output('blob'));
+  } catch (e) { setStatus('Couldn’t make the PDF.'); }
+}
+async function addLogo(file) {
+  if (S.readOnly) return;
+  let img; try { img = await readImage(file); } catch (e) { setStatus('That file isn’t an image this browser can open.'); return; }
+  const sc = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  T.logoAspect = cv.height / cv.width;
+  if (Store.assets) {
+    try {
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png')), r = await Store.assets.upload(blob);
+      if (!/^[0-9a-f]{32}$/.test(r.id)) throw new Error('bad id');
+      T.logoAssetId = r.id; T.logoLocal = false; Store.saveTemplate(); renderSide(true); renderSign(); return;
+    } catch (e) { setStatus('Upload failed, so the logo is kept on this device.'); }
+  }
+  const data = cv.toDataURL('image/png'); S.logoData = data;
+  try { localStorage.setItem(logoKey(), data); } catch (e) { setStatus('Logo is too big to keep after a reload on this device.'); }
+  T.logoAssetId = null; T.logoLocal = true; Store.saveTemplate(); renderSide(true); renderSign();
+}
+
+/* ============================================================
+   Undo / redo (per hole)
+   ============================================================ */
+function snap(h) { const { id, ...rest } = h; return JSON.stringify(rest); }
+function pushRaw(h, s) { const st = S.hist[h.id] || (S.hist[h.id] = { u: [], r: [] }); st.u.push(s); if (st.u.length > 80) st.u.shift(); st.r = []; updateUndoBtns(); }
+function pushHist(h = curHole()) { if (h) pushRaw(h, snap(h)); }
+function restore(h, s) { Object.assign(h, JSON.parse(s)); if (S.selId && !h.elements.some(e => e.id === S.selId)) S.selId = null; persist(h); renderAll(true); }
+function undo() { const h = curHole(), st = h && S.hist[h.id]; if (S.readOnly || !st || !st.u.length) return; st.r.push(snap(h)); restore(h, st.u.pop()); }
+function redo() { const h = curHole(), st = h && S.hist[h.id]; if (S.readOnly || !st || !st.r.length) return; st.u.push(snap(h)); restore(h, st.r.pop()); }
+function updateUndoBtns() { const h = curHole(), st = h && S.hist[h.id]; $('#undoBtn').disabled = S.readOnly || !st || !st.u.length; $('#redoBtn').disabled = S.readOnly || !st || !st.r.length; }
+
+/* ============================================================
+   Saving: shared artifact database when available, else this device
+   ============================================================ */
+function setStatus(t) { $('#status').textContent = t; }
+/* A copy of the page saved and opened on its own has no claude.ai viewer around it. */
+const STANDALONE = !(window.claude && typeof window.claude.use === 'function');
+const canSave = () => !!Store.downloads || STANDALONE;
+const Store = {
+  db: null, assets: null, downloads: null, timers: {}, inflight: new Set(), again: new Set(), pending: new Set(), loaded: false, courseTimer: 0,
+  local() {
+    if (!COURSES.active) return;
+    try {
+      localStorage.setItem(cKey(COURSES.active), JSON.stringify({ course: S.course, holes: S.holes, template: T, source: this.db ? 'db' : S.source }));
+      const ent = COURSES.list.find(c => c.id === COURSES.active);
+      if (ent) { ent.name = S.course.name; ent.holes = S.holes.length; ent.updatedAt = Date.now(); saveIndex(); }
+    } catch (e) { setStatus('This browser’s storage is full. Export and delete a course you don’t need.'); }
+  },
+  queue(h) {
+    this.pending.add(h.id); this.local();
+    if (!this.db) { this.pending.delete(h.id); setStatus('Saved on this device'); return; }
+    setStatus('Saving…');
+    clearTimeout(this.timers[h.id]);
+    this.timers[h.id] = setTimeout(() => { delete this.timers[h.id]; this.flush(h.id); }, 600);
+  },
+  async flush(id) {
+    if (this.inflight.has(id)) { this.again.add(id); return; }
+    const h = S.holes.find(x => x.id === id); if (!h) { this.pending.delete(id); return; }
+    this.inflight.add(id);
+    try {
+      await this.db.doc('holes/' + id).set({ data: JSON.stringify(h), number: h.number, updatedAt: h.updatedAt });
+    } catch (e) { this.fail(e); }
+    this.inflight.delete(id);
+    if (this.again.has(id)) { this.again.delete(id); this.flush(id); return; }
+    if (!this.timers[id]) this.pending.delete(id);
+    if (!this.pending.size && !S.readOnly) setStatus('Saved');
+  },
+  async remove(id) {
+    this.local();
+    if (!this.db) return;
+    clearTimeout(this.timers[id]); delete this.timers[id];
+    try { await this.db.doc('holes/' + id).delete(); } catch (e) { this.fail(e); }
+    this.pending.delete(id);
+  },
+  saveCourse() {
+    this.local();
+    if (!this.db || S.readOnly) return;
+    clearTimeout(this.courseTimer);
+    this.courseTimer = setTimeout(async () => {
+      try { await this.db.doc('course/main').set({ name: S.course.name, units: S.course.units }); } catch (e) { this.fail(e); }
+    }, 700);
+  },
+  libTimer: 0, libPending: false,
+  saveLib() {
+    try { localStorage.setItem('holemapper:tpllib', JSON.stringify(LIB)); } catch (e) { }
+    if (!this.db || S.readOnly) return;
+    this.libPending = true; clearTimeout(this.libTimer);
+    this.libTimer = setTimeout(async () => {
+      try { await this.db.doc('course/templates').set({ data: JSON.stringify(LIB) }); } catch (e) { this.fail(e); }
+      this.libPending = false;
+    }, 700);
+  },
+  tplTimer: 0, tplPending: false,
+  saveTemplate() {
+    this.local();
+    if (!this.db || S.readOnly) return;
+    this.tplPending = true; clearTimeout(this.tplTimer);
+    this.tplTimer = setTimeout(async () => {
+      try { await this.db.doc('course/template').set({ data: JSON.stringify(T) }); } catch (e) { this.fail(e); }
+      this.tplPending = false;
+    }, 700);
+  },
+  fail(e) {
+    const c = e && e.code;
+    if (c === 'invalid_argument') { S.readOnly = true; setStatus('View only'); renderAll(true); }
+    else if (c === 'quota_exceeded') setStatus('Storage is full. Delete unused holes.');
+    else setStatus('Couldn’t save. Changes are kept on this device.');
+  },
+};
+function persist(h) { if (!h || S.readOnly) return; h.updatedAt = Date.now(); Store.queue(h); }
+
+function loadLocal() {
+  try {
+    const o = readCourse(COURSES.active);
+    S.course = { name: 'My course', units: S.course.units || 'm' };
+    if (o) {
+      if (o.course) { S.course.name = String(o.course.name || 'My course').slice(0, 80); S.course.units = o.course.units === 'ft' ? 'ft' : 'm'; }
+      S.holes = (Array.isArray(o.holes) ? o.holes : []).map(sanitizeHole).filter(Boolean);
+      S.source = o.source === 'db' ? 'db' : 'local';
+    }
+  } catch (e) { }
+  if (!S.holes.length) S.holes = [newHole(1)];
+  sortHoles(); S.curId = S.holes[0].id;
+}
+function bgSrc(h) {
+  if (!h || !h.bg) return null;
+  if (h.bg.assetId) return '/_blob/' + h.bg.assetId;
+  if (h.bg.local) {
+    if (!(h.id in S.localBg)) { try { S.localBg[h.id] = localStorage.getItem('holemapper:bg:' + h.id); } catch (e) { S.localBg[h.id] = null; } }
+    const s = S.localBg[h.id];
+    return s && s.startsWith('data:image/') ? s : null;
+  }
+  return null;
+}
+
+async function initCapabilities() {
+  if (STANDALONE) {
+    $('#pngBtn').hidden = false; $('#jsonBtn').hidden = false;
+    $('#jsonBtn').hidden = true; $('#importLbl').hidden = true; $('#courseMenuWrap').hidden = false;
+    setStatus('Saved on this device'); renderAll(true); return;
+  }
+  const use = n => window.claude.use(n).catch(() => null);
+  const [db, user, assets, downloads] = await Promise.all([use('db'), use('user'), use('assets'), use('downloads')]);
+  Store.assets = assets; Store.downloads = downloads;
+  if (downloads) { $('#pngBtn').hidden = false; $('#jsonBtn').hidden = false; }
+  if (db && user) { try { if ((await user.can('data.write')) === false) S.readOnly = true; } catch (e) { } }
+  if (!db) { $('#courseMenuWrap').hidden = false; setStatus('Saved on this device'); renderAll(true); return; }
+  Store.db = db;
+  setStatus(S.readOnly ? 'View only' : 'Connecting…');
+  const timer = setTimeout(() => { if (!Store.loaded) setStatus('Can’t reach saved data yet. Edits stay on this device.'); }, 10000);
+
+  db.collection('holes').onSnapshot(snapq => {
+    if (snapq.metadata.fromCache && !Store.loaded) { /* wait for a definitive answer before merging */ }
+    const first = !Store.loaded && !snapq.metadata.fromCache;
+    if (!snapq.metadata.fromCache) { Store.loaded = true; clearTimeout(timer); }
+    const remote = [];
+    for (const d of snapq.docs) { try { const h = sanitizeHole(JSON.parse(d.data().data)); if (h) { h.id = d.id; remote.push(h); } } catch (e) { } }
+    if (first && snapq.empty) {
+      if (S.source === 'local' && !S.readOnly) S.holes.forEach(h => persist(h)); // first run: upload what's here
+      S.source = 'db'; Store.local();
+      if (!S.readOnly) setStatus('Saved');
+      return;
+    }
+    if (snapq.metadata.fromCache && !Store.loaded && snapq.empty) return;
+    const mine = new Map(S.holes.map(h => [h.id, h]));
+    const next = remote.map(r => Store.pending.has(r.id) && mine.has(r.id) ? mine.get(r.id) : r);
+    for (const h of S.holes) if (Store.pending.has(h.id) && !remote.some(r => r.id === h.id)) next.push(h);
+    if (!next.length && !snapq.metadata.fromCache) { S.holes = []; S.curId = null; }
+    else if (next.length) S.holes = next;
+    sortHoles();
+    if (!curHole()) { S.curId = S.holes[0] ? S.holes[0].id : null; S.selId = null; fitView(); }
+    if (S.selId && !selEl()) S.selId = null;
+    S.source = 'db'; Store.local();
+    if (!Store.pending.size) setStatus(S.readOnly ? 'View only' : 'Saved');
+    renderAll();
+  }, () => setStatus('Lost connection to saved data. Edits stay on this device.'));
+
+  db.doc('course/main').onSnapshot(d => {
+    if (!d.exists) return;
+    const o = d.data();
+    if (document.activeElement !== $('#courseName')) S.course.name = String(o.name || 'My course').slice(0, 80);
+    S.course.units = o.units === 'ft' ? 'ft' : 'm';
+    renderTop(); renderAll();
+  }, () => { });
+
+  db.doc('course/templates').onSnapshot(d => {
+    if (!d.exists || Store.libPending) return;
+    try { LIB = sanitizeLib(JSON.parse(d.data().data)); } catch (e) { return; }
+    try { localStorage.setItem('holemapper:tpllib', JSON.stringify(LIB)); } catch (e) { }
+    if (S.mode === 'sign') renderSide();
+  }, () => { });
+  db.doc('course/template').onSnapshot(d => {
+    if (!d.exists || Store.tplPending) return;
+    try { T = sanitizeTemplate(JSON.parse(d.data().data)); } catch (e) { return; }
+    Store.local();
+    if (S.mode === 'sign') { renderSide(); renderSign(); }
+  }, () => { });
+  renderAll(true);
+}
+
+/* ============================================================
+   Map rendering
+   ============================================================ */
+const svg = $('#map');
+const toWorld = p => [(p.x - S.view.tx) / S.view.s, (p.y - S.view.ty) / S.view.s];
+let raf = 0;
+function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
+
+function defsHTML(k, pfx = '') {
+  return `<pattern id="${pfx}g10" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="${f3(k)}"/></pattern>
+  <pattern id="${pfx}g50" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="${f3(1.4 * k)}"/></pattern>
+  <pattern id="${pfx}hatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V1.6" stroke="#2c4214" stroke-width=".5"/></pattern>`;
+}
+function renderEl(el, ctx, sel) {
+  const def = Types[el.type]; if (!def) return ''; // unknown (future) types are kept but not drawn
+  if (def.kind === 'line' && el.pts.length < 2) return '';
+  if (def.kind === 'area' && el.pts.length < 3 && !ctx.draft) return '';
+  let inner = ''; try { inner = def.render(el, ctx); } catch (e) { return ''; }
+  const k = ctx.k; let hit = '', halo = '';
+  if (!ctx.draft && !ctx.export) {
+    if (def.kind === 'point') {
+      const r = def.hitRadius ? def.hitRadius(el, ctx) : 12 * k, [x, y] = el.pts[0];
+      hit = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r)}" fill="transparent"/>`;
+      if (sel) halo = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r + 4 * k)}" fill="none" stroke="#f2c230" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(3 * k)}"/>`;
+    } else {
+      const sh = def.shape ? def.shape(el) : { curved: !!props(el).curved, closed: def.kind === 'area' };
+      const d = pathD(el.pts, sh.curved, sh.closed);
+      hit = `<path d="${d}" fill="${def.kind === 'area' ? 'transparent' : 'none'}" stroke="transparent" stroke-width="${f3(16 * k)}" stroke-linejoin="round"/>`;
+      if (sel) halo = `<path d="${d}" fill="none" stroke="#f2c230" stroke-width="${f3(1.5 * k)}" stroke-dasharray="${f3(4 * k)} ${f3(3 * k)}"/>`;
+    }
+  }
+  return `<g data-id="${esc(el.id)}"${ctx.draft ? ' opacity=".75"' : ''}>${inner}${halo}${hit}</g>`;
+}
+function renderUnder(el, ctx) { const d = Types[el.type]; if (!d || !d.renderUnder) return ''; try { return d.renderUnder(el, ctx); } catch (e) { return ''; } }
+function elementsSVG(list, ctx, selId) {
+  const sorted = list.slice().sort((a, b) => layerOf(a) - layerOf(b));
+  return sorted.map(e => renderUnder(e, ctx)).join('') + sorted.map(e => renderEl(e, ctx, e.id === selId)).join('');
+}
+let lastBg = '';
+function draw() {
+  const h = curHole(), W = svg.clientWidth, H = svg.clientHeight, { tx, ty, s } = S.view, k = 1 / s;
+  $('#defs').innerHTML = defsHTML(k);
+  $('#world').setAttribute('transform', `translate(${f3(tx)} ${f3(ty)}) scale(${s})`);
+  const x0 = -tx / s, y0 = -ty / s, w = W / s, hh = H / s;
+  for (const id of ['grid10', 'grid50']) { const r = $('#' + id); r.setAttribute('x', f3(x0)); r.setAttribute('y', f3(y0)); r.setAttribute('width', f3(w)); r.setAttribute('height', f3(hh)); }
+  $('#grid10').style.display = s < 1.6 ? 'none' : '';
+
+  const img = $('#bgImg'), src = bgSrc(h);
+  if (h && h.bg && src) {
+    if (src !== lastBg) { img.setAttribute('href', src); lastBg = src; }
+    img.setAttribute('x', f3(h.bg.x)); img.setAttribute('y', f3(h.bg.y)); img.setAttribute('width', f3(h.bg.w)); img.setAttribute('height', f3(h.bg.w * h.bg.aspect));
+    img.setAttribute('opacity', h.bg.opacity); img.style.display = '';
+  } else img.style.display = 'none';
+
+  const ctx = { k, hole: h };
+  let els = '';
+  if (h) els = elementsSVG(h.elements, ctx, S.selId);
+  $('#layerEls').innerHTML = els;
+
+  let ui = '';
+  const sel = selEl();
+  if (sel && S.tool === 'select' && !S.readOnly) {
+    const def = Types[sel.type];
+    if (def && def.kind !== 'point') {
+      const closed = def.kind === 'area' || (def.shape && def.shape(sel).closed);
+      const n = sel.pts.length, m = closed ? n : n - 1;
+      for (let i = 0; i < m; i++) {
+        const a = sel.pts[i], b = sel.pts[(i + 1) % n];
+        ui += `<circle data-ins="${i}" cx="${f3((a[0] + b[0]) / 2)}" cy="${f3((a[1] + b[1]) / 2)}" r="${f3(5 * k)}" fill="#f2c230" fill-opacity=".85" stroke="#1b1b1b" stroke-width="${f3(k)}" style="cursor:copy"/>`;
+      }
+      sel.pts.forEach((p, i) => { ui += `<circle data-v="${i}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3(6.5 * k)}" fill="#fff" stroke="#1d4a37" stroke-width="${f3(2.2 * k)}" style="cursor:move"/>`; });
+    }
+  }
+  if (S.draft && h) {
+    const def = Types[S.draft.type], pts = S.hover ? [...S.draft.pts, snapPt(S.hover)] : S.draft.pts.slice();
+    if (pts.length >= 2) { const de = { id: '_draft', type: S.draft.type, pts, props: startProps(S.draft.type) }, dc = { k, hole: h, draft: true }; ui += renderUnder(de, dc) + renderEl(de, dc, false); }
+    S.draft.pts.forEach((p, i) => {
+      const first = i === 0 && def.kind === 'area' && S.draft.pts.length >= 3;
+      ui += `<circle cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3((first ? 8 : 4.5) * k)}" fill="${first ? 'none' : '#fff'}" stroke="${first ? '#f2c230' : '#1d4a37'}" stroke-width="${f3(2 * k)}"/>`;
+    });
+  }
+  if (S.tool === 'calib' && S.calib.length) {
+    const [a, b] = [S.calib[0], S.calib[1] || S.hover];
+    if (b) ui += `<line x1="${f3(a[0])}" y1="${f3(a[1])}" x2="${f3(b[0])}" y2="${f3(b[1])}" stroke="#f2c230" stroke-width="${f3(2.5 * k)}" stroke-dasharray="${f3(6 * k)} ${f3(4 * k)}"/>`;
+    for (const p of S.calib) ui += `<circle cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3(6 * k)}" fill="#f2c230" stroke="#1b1b1b" stroke-width="${f3(1.5 * k)}"/>`;
+  }
+  $('#layerUI').innerHTML = ui;
+  drawScale();
+}
+function drawScale() {
+  const per = toUnits(110 / S.view.s), p10 = Math.pow(10, Math.floor(Math.log10(per)));
+  const nice = [5, 2, 1].map(m => m * p10).find(v => v <= per) || p10;
+  const px = fromUnits(nice) * S.view.s;
+  $('#scalebar').innerHTML = `${nice} ${S.course.units}<i style="width:${px.toFixed(1)}px"></i>`;
+}
+function bounds(h) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y, r = 0) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+  const anyFit = h.elements.some(e => !(Types[e.type] && Types[e.type].noFit));
+  for (const el of h.elements) {
+    if (anyFit && Types[el.type] && Types[el.type].noFit) continue;
+    const p = props(el);
+    let r = 2;
+    if (el.type === 'basket') r = Math.max(p.ring ? num(p.ringRadius, 10) : 2, p.ring2 ? num(p.ring2Radius, 20) : 2);
+    if (el.type === 'tree') r = num(p.radius, 3);
+    for (const q of el.pts) add(q[0], q[1], r);
+  }
+  if (!isFinite(x0) && h.bg) { add(h.bg.x, h.bg.y); add(h.bg.x + h.bg.w, h.bg.y + h.bg.w * h.bg.aspect); }
+  return isFinite(x0) ? { x0, y0, x1, y1 } : null;
+}
+function fitView() {
+  const h = curHole(), W = svg.clientWidth || 800, H = svg.clientHeight || 600;
+  const b = (h && bounds(h)) || { x0: -50, y0: -50, x1: 50, y1: 50 };
+  const bw = Math.max(20, b.x1 - b.x0), bh = Math.max(20, b.y1 - b.y0);
+  const s = clamp(Math.min(W / bw, H / bh) * .78, .3, 60);
+  S.view = { s, tx: W / 2 - (b.x0 + b.x1) / 2 * s, ty: H / 2 - (b.y0 + b.y1) / 2 * s };
+  render();
+}
+function zoomAt(sp, f) {
+  const w = toWorld(sp), s = clamp(S.view.s * f, .3, 80);
+  S.view = { s, tx: sp.x - w[0] * s, ty: sp.y - w[1] * s }; render();
+}
+
+/* ============================================================
+   Map interaction
+   ============================================================ */
+const ptrs = new Map();
+let gesture = null, lastClick = null, spaceDown = false;
+const screenPt = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function snapPt(wp) {
+  const h = curHole(); if (!h) return wp;
+  const lim = 14 / S.view.s;
+  let best = null, bd = lim;
+  for (const el of h.elements) if (el.type === 'tee' || el.type === 'basket') { const d = dist(el.pts[0], wp); if (d < bd) { bd = d; best = el.pts[0]; } }
+  return best ? [best[0], best[1]] : wp;
+}
+svg.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
+  try { svg.setPointerCapture(e.pointerId); } catch (_) { }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], r = svg.getBoundingClientRect(), mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+    gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, w0: toWorld(mid), s0: S.view.s }; return;
+  }
+  if (ptrs.size > 2) return;
+  const sp = screenPt(e), wp = toWorld(sp), h = curHole();
+  const base = { sx: sp.x, sy: sp.y, tx: S.view.tx, ty: S.view.ty, start: wp, moved: false };
+  if (e.button === 1 || spaceDown) { gesture = { ...base, type: 'pan' }; svg.classList.add('panning'); return; }
+  const t = e.target, vH = t.closest('[data-v]'), iH = t.closest('[data-ins]'), g = t.closest('[data-id]');
+  if (S.tool === 'select' && h) {
+    const sel = selEl();
+    if (sel && !S.readOnly && (vH || iH)) {
+      let idx;
+      if (iH) { pushHist(h); idx = +iH.dataset.ins + 1; sel.pts.splice(idx, 0, wp); render(); }
+      else idx = +vH.dataset.v;
+      gesture = { ...base, type: 'vertex', idx, moved: !!iH };
+      if (iH) gesture.histDone = true;
+      return;
+    }
+    if (g) {
+      const id = g.dataset.id;
+      if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
+      if (!S.readOnly) { const el = selEl(); gesture = { ...base, type: 'move', orig: el.pts.map(p => p.slice()) }; }
+      else gesture = { ...base, type: 'maybe' };
+      return;
+    }
+  }
+  if (S.tool === 'bg' && h && h.bg && !S.readOnly) { gesture = { ...base, type: 'bgmove', orig: { x: h.bg.x, y: h.bg.y } }; return; }
+  gesture = { ...base, type: 'maybe' };
+});
+svg.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const sp = screenPt(e), wp = toWorld(sp);
+  if (gesture && gesture.type === 'pinch') {
+    if (ptrs.size < 2) return;
+    const [a, b] = [...ptrs.values()], r = svg.getBoundingClientRect(), mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+    const s = clamp(gesture.s0 * Math.hypot(a.x - b.x, a.y - b.y) / gesture.d0, .3, 80);
+    S.view = { s, tx: mid.x - gesture.w0[0] * s, ty: mid.y - gesture.w0[1] * s }; render(); return;
+  }
+  S.hover = wp;
+  if (!gesture) { if (S.draft || (S.tool === 'calib' && S.calib.length === 1)) render(); return; }
+  const g = gesture, h = curHole();
+  if (g.type === 'maybe' && Math.hypot(sp.x - g.sx, sp.y - g.sy) > 5) { g.type = 'pan'; svg.classList.add('panning'); }
+  if (g.type === 'pan') { S.view.tx = g.tx + (sp.x - g.sx); S.view.ty = g.ty + (sp.y - g.sy); render(); return; }
+  if (g.type === 'move') {
+    const el = selEl(); if (!el) return;
+    if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; h.elements.forEach(x => x.id === el.id && (x.pts = g.orig.map(p => p.slice()))); pushRaw(h, snap(h)); g.moved = true; }
+    const dx = wp[0] - g.start[0], dy = wp[1] - g.start[1];
+    el.pts = g.orig.map(p => [p[0] + dx, p[1] + dy]); render(); updateDerived(); return;
+  }
+  if (g.type === 'vertex') {
+    const el = selEl(); if (!el) return;
+    if (!g.histDone) { pushHist(h); g.histDone = true; }
+    g.moved = true; el.pts[g.idx] = Types[el.type].type === 'flight' ? snapPt(wp) : wp; render(); updateDerived(); return;
+  }
+  if (g.type === 'bgmove') {
+    if (!g.moved) { pushHist(h); g.moved = true; }
+    h.bg.x = g.orig.x + wp[0] - g.start[0]; h.bg.y = g.orig.y + wp[1] - g.start[1]; render();
+  }
+});
+function endPointer(e, cancelled) {
+  ptrs.delete(e.pointerId);
+  svg.classList.remove('panning');
+  const g = gesture;
+  if (!g) return;
+  if (g.type === 'pinch') { if (ptrs.size < 2) gesture = null; return; }
+  gesture = null;
+  if (cancelled) return;
+  const h = curHole();
+  if (g.type === 'maybe') handleClick(toWorld(screenPt(e)), screenPt(e));
+  else if ((g.type === 'move' || g.type === 'vertex' || g.type === 'bgmove') && g.moved) { persist(h); updateDerived(); renderHolesList(); }
+  render();
+}
+svg.addEventListener('pointerup', e => endPointer(e, false));
+svg.addEventListener('pointercancel', e => endPointer(e, true));
+svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(screenPt(e), Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
+svg.addEventListener('pointerleave', () => { if (!gesture) { S.hover = null; if (S.draft) render(); } });
+svg.addEventListener('dblclick', e => e.preventDefault());
+
+function handleClick(wp, sp) {
+  const h = curHole();
+  if (S.tool === 'select') { if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
+  if (!h || S.readOnly) return;
+  if (S.tool === 'calib') {
+    if (S.calib.length >= 2) S.calib = [];
+    S.calib.push(wp); renderHint(); renderSide(true); render(); return;
+  }
+  if (S.tool === 'bg') return;
+  const def = Types[S.tool]; if (!def) return;
+  if (def.kind === 'point') {
+    pushHist(h);
+    const el = { id: uid(), type: def.type, pts: [wp], props: startProps(def.type) };
+    if (def.type === 'tee') { const b = h.elements.find(x => x.type === 'basket'); if (b) el.props.angle = Math.round((Math.atan2(b.pts[0][1] - wp[1], b.pts[0][0] - wp[0]) * 180 / Math.PI + 90 + 360) % 360); }
+    h.elements.push(el); S.selId = el.id; persist(h);
+    if (!def.sticky) setTool('select');
+    renderSide(true); renderHolesList(); render(); return;
+  }
+  const now = performance.now(), p = def.type === 'flight' ? snapPt(wp) : wp;
+  if (S.draft && lastClick && now - lastClick.t < 380 && Math.hypot(sp.x - lastClick.x, sp.y - lastClick.y) < 10) { lastClick = null; finishDraft(); return; }
+  lastClick = { t: now, x: sp.x, y: sp.y };
+  if (!S.draft) S.draft = { type: def.type, pts: [] };
+  if (def.kind === 'area' && S.draft.pts.length >= 3 && dist(S.draft.pts[0], wp) * S.view.s < 12) { finishDraft(); return; }
+  S.draft.pts.push(p); renderHint(); render();
+}
+function finishDraft() {
+  const h = curHole(), d = S.draft; if (!d || !h) return;
+  const def = Types[d.type], min = def.kind === 'area' ? 3 : 2;
+  const pts = d.pts.filter((q, i) => i === 0 || dist(q, d.pts[i - 1]) > 1e-6);
+  S.draft = null;
+  if (pts.length >= min) {
+    pushHist(h);
+    const el = { id: uid(), type: d.type, pts, props: startProps(d.type) };
+    h.elements.push(el); S.selId = el.id; persist(h);
+    setTool('select');
+  } else renderHint();
+  renderSide(true); renderHolesList(); render();
+}
+function cancelDraft() { S.draft = null; renderHint(); render(); }
+function deleteSel() {
+  const h = curHole(); if (!h || !S.selId || S.readOnly) return;
+  pushHist(h); h.elements = h.elements.filter(e => e.id !== S.selId); S.selId = null;
+  persist(h); renderSide(true); renderHolesList(); render();
+}
+function setTool(t) {
+  if (S.draft && t !== S.tool) S.draft = null;
+  if (t === 'calib') S.calib = [];
+  S.tool = t;
+  svg.classList.toggle('select', t === 'select');
+  svg.classList.toggle('grab', t === 'bg');
+  renderToolbar(); renderHint(); render();
+}
+
+/* ============================================================
+   UI panels
+   ============================================================ */
+const SELECT_TOOL = { type: 'select', label: 'Select and move', key: 'v', icon: '<path d="M6 3.5 18.5 12l-5.6 1.2L10 19z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' };
+function renderToolbar() {
+  const tb = $('#tools');
+  if (S.readOnly) { tb.hidden = true; return; }
+  tb.hidden = false;
+  const btn = t => `<button class="tool ${S.tool === t.type ? 'on' : ''}" data-tool="${t.type}" title="${esc(t.label)} (${t.key.toUpperCase()})${t.hint ? '. ' + esc(t.hint) : ''}" aria-label="${esc(t.label)}" aria-pressed="${S.tool === t.type}"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg></button>`;
+  tb.innerHTML = btn(SELECT_TOOL) + '<hr>' + Object.values(Types).filter(t => t.tool !== false).map(btn).join('');
+}
+function renderHint() {
+  const el = $('#hint');
+  el.innerHTML = ''; return; // no popup: tool help lives in the toolbar tooltips
+  let t = '';
+  if (S.tool === 'select') t = '';
+  else if (S.tool === 'bg') t = 'Drag to line the image up under your shapes. <button class="btn small primary" data-act="tool-select">Done</button>';
+  else if (S.tool === 'calib') t = S.calib.length < 2 ? 'Click two points on the image whose real distance you know, such as tee and basket.' : 'Enter the real distance in the panel on the right.';
+  else if (Types[S.tool]) {
+    t = esc(Types[S.tool].hint);
+    if (S.draft) {
+      const min = Types[S.tool].kind === 'area' ? 3 : 2;
+      t += ` <button class="btn small primary" data-act="finish" ${S.draft.pts.length < min ? 'disabled' : ''}>Finish</button><button class="btn small" data-act="undopt">Remove last point</button><button class="btn small" data-act="cancel">Cancel</button>`;
+    } else t += ' <button class="btn small" data-act="tool-select">Done</button>';
+  }
+  el.innerHTML = t;
+}
+function renderHolesList() {
+  $('#holeList').innerHTML = S.holes.map(h => {
+    const d = holeDistance(h);
+    return `<li><button class="hole ${h.id === S.curId ? 'on' : ''}" data-hole="${esc(h.id)}" aria-current="${h.id === S.curId}"><b>${esc(h.number)}</b><span>Par ${h.par}<br>${d == null ? '–' : fmt(d)}</span></button></li>`;
+  }).join('');
+  $('#addHole').hidden = S.readOnly;
+}
+function renderTop() {
+  const cn = $('#courseName');
+  if (document.activeElement !== cn) cn.value = S.course.name;
+  cn.disabled = S.readOnly;
+  document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', b.dataset.units === S.course.units));
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
+  $('#pngBtn').textContent = 'Save map as PNG';
+  $('#importLbl').hidden = S.readOnly || !$('#courseMenuWrap').hidden;
+  updateUndoBtns();
+}
+
+function fieldHTML(f, val, ro) {
+  const dis = ro ? 'disabled' : '';
+  switch (f.type) {
+    case 'range': return `<label class="fld"><span>${esc(f.label)} <output>${esc(val)}${esc(f.unit || '')}</output></span><input type="range" data-k="${f.key}" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${esc(val)}" ${dis}></label>`;
+    case 'number': return `<label class="fld"><span>${esc(f.label)}</span><input type="number" data-k="${f.key}" min="${f.min ?? ''}" max="${f.max ?? ''}" step="${f.step || 1}" value="${esc(val)}" ${dis}></label>`;
+    case 'select': return `<label class="fld"><span>${esc(f.label)}</span><select data-k="${f.key}" ${dis}>${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    case 'checkbox': return `<label class="chk"><input type="checkbox" data-k="${f.key}" ${val ? 'checked' : ''} ${dis}>${esc(f.label)}</label>`;
+    case 'swatch': return `<div class="fld"><span>${esc(f.label)}</span><div class="swatches" role="radiogroup" aria-label="${esc(f.label)}">${f.options.map(c => `<label title="${c}"><input type="radio" name="sw_${f.key}" data-k="${f.key}" value="${c}" ${String(val).toLowerCase() === c ? 'checked' : ''} ${dis} aria-label="${c}"><i style="background:${c}"></i></label>`).join('')}</div></div>`;
+    default: return `<label class="fld"><span>${esc(f.label)}</span><input type="text" data-k="${f.key}" maxlength="120" value="${esc(val)}" ${dis}></label>`;
+  }
+}
+function selMeta(el) {
+  const def = Types[el.type]; if (!def || def.kind === 'point') return '';
+  const sh = def.shape ? def.shape(el) : { curved: false, closed: def.kind === 'area' };
+  if (def.kind === 'area') { const a = polyArea(samplePath(el.pts, sh.curved, true)); return `${el.pts.length} points, about ${Math.round(S.course.units === 'ft' ? a * M_TO_FT * M_TO_FT : a)} ${S.course.units}². Drag the white dots to reshape, the yellow ones to add a point. Double-click a white dot to remove it.`; }
+  return `${el.pts.length} points, ${fmt(polyLen(samplePath(el.pts, sh.curved, sh.closed)))} long. Drag the white dots to reshape, the yellow ones to add a point. Double-click a white dot to remove it.`;
+}
+let delHoleArmed = 0;
+function renderSide(force) {
+  const side = $('#side'), ae = document.activeElement;
+  if (!force && side.contains(ae) && ae.matches('input,textarea,select')) { updateDerived(); return; }
+  if (S.mode === 'sign') { renderSignSide(); return; }
+  const h = curHole(), ro = S.readOnly;
+  if (!h) { side.innerHTML = `<p class="empty">${ro ? 'No holes have been mapped yet.' : 'Add a hole to start mapping.'}</p>`; return; }
+  const d = holeDistance(h), dis = ro ? 'disabled' : '';
+  const auto = (() => { const o = h.distOverride; h.distOverride = null; const v = holeDistance(h); h.distOverride = o; return v; })();
+  let html = `<section class="sign" aria-label="Hole summary">
+    <div class="sign-num"><span>Hole</span><b id="signNum">${esc(h.number)}</b></div>
+    <div class="sign-meta"><div><span>Par</span><b id="signPar">${h.par}</b></div><div><span>Distance</span><b id="signDist">${d == null ? '–' : fmt(d)}</b></div></div>
+    <p class="sign-name" id="signName">${esc(h.name)}</p>
+  </section>`;
+
+  const el = selEl();
+  if (el) {
+    const def = Types[el.type], p = props(el);
+    html += `<section class="card"><div class="card-head"><h2>${esc(def ? def.label : el.type)}</h2>${ro ? '' : '<button class="btn small danger" data-act="delsel">Delete</button>'}</div><div class="fields" id="selFields">`;
+    if (def) for (const f of def.fields) if (!f.showIf || f.showIf(p)) html += fieldHTML(f, p[f.key], ro);
+    html += `</div>${def && def.kind !== 'point' ? `<p class="meta" id="selMeta">${esc(selMeta(el))}</p>` : ''}</section>`;
+  } else if (!ro) {
+    html += `<section class="card quiet"><p>Pick a tool on the map to add tees, baskets, flight paths, mandos, trees, OB lines and hazards. Click anything on the map to edit it. Drag empty ground to pan and scroll or pinch to zoom.</p></section>`;
+  }
+
+  html += `<section class="card" id="holeFields"><h2>Hole details</h2>
+    <div class="row2"><label class="fld"><span>Number</span><input type="text" maxlength="6" data-hf="number" value="${esc(h.number)}" placeholder="e.g. 5b" ${dis}></label>
+    <label class="fld"><span>Par</span><input type="number" min="2" max="9" data-hf="par" value="${h.par}" ${dis}></label></div>
+    <label class="fld"><span>Name (optional)</span><input type="text" maxlength="80" data-hf="name" value="${esc(h.name)}" ${dis}></label>
+    <label class="fld"><span>Distance (${S.course.units}), blank for auto</span><input type="number" min="0" data-hf="distOverride" value="${h.distOverride == null ? '' : Math.round(toUnits(h.distOverride))}" placeholder="${auto == null ? 'Auto' : 'Auto: ' + Math.round(toUnits(auto))}" ${dis}></label>
+    <label class="fld"><span>Notes</span><textarea rows="3" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
+  </section>`;
+
+  if (!ro || h.bg) {
+    html += `<section class="card"><h2>Aerial image</h2>`;
+    if (!h.bg) {
+      html += `<p class="meta">Add a screenshot of this hole from a satellite map, set its scale, then trace over it.</p><div class="btnrow"><label class="btn">Add image<input type="file" accept="image/*" class="vh" data-act="bgfile"></label></div>`;
+    } else {
+      const src = bgSrc(h);
+      if (!src && h.bg.local) html += `<p class="meta">This image was saved on another device. Add it again to see it here.</p>`;
+      html += `<label class="fld"><span>Opacity <output>${Math.round(h.bg.opacity * 100)}%</output></span><input type="range" min="0" max="1" step=".05" data-bg="opacity" value="${h.bg.opacity}" ${dis}></label>`;
+      if (!ro) {
+        html += `<label class="fld"><span>Image width (${S.course.units})</span><input type="number" min="1" step="1" data-bg="w" value="${Math.round(toUnits(h.bg.w))}"></label>
+        <div class="btnrow"><button class="btn small ${S.tool === 'bg' ? 'on' : ''}" data-act="tool-bg" aria-pressed="${S.tool === 'bg'}">Move image</button><button class="btn small ${S.tool === 'calib' ? 'on' : ''}" data-act="tool-calib" aria-pressed="${S.tool === 'calib'}">Set scale</button><label class="btn small">Replace<input type="file" accept="image/*" class="vh" data-act="bgfile"></label><button class="btn small danger" data-act="bgremove">Remove</button></div>`;
+        if (S.tool === 'calib' && S.calib.length < 2) html += `<p class="meta">Click two points on the image whose real distance you know, such as the tee and the basket.</p>`;
+        if (S.tool === 'calib' && S.calib.length === 2) {
+          html += `<div class="row2"><label class="fld"><span>Real distance (${S.course.units})</span><input type="number" min="0.1" step="0.1" id="calibDist" value="${Math.round(toUnits(dist(S.calib[0], S.calib[1])))}"></label><div style="display:flex;align-items:flex-end"><button class="btn primary" data-act="calibapply">Apply scale</button></div></div>
+          <label class="chk"><input type="checkbox" id="calibShapes" checked>Rescale shapes already drawn too</label>`;
+        }
+        if (h.bg.local) html += `<p class="meta">This image is saved on this device only.</p>`;
+      }
+    }
+    html += `</section>`;
+  }
+  if (!ro) html += `<div class="btnrow"><button class="btn danger" data-act="delhole">${delHoleArmed ? 'Click again to delete hole ' + esc(h.number) : 'Delete hole'}</button></div>`;
+  side.innerHTML = html;
+}
+function updateDerived() {
+  const h = curHole(); if (!h) return;
+  const d = holeDistance(h);
+  const sd = $('#signDist'); if (sd) sd.textContent = d == null ? '–' : fmt(d);
+  const sn = $('#signNum'); if (sn) sn.textContent = h.number;
+  const sp = $('#signPar'); if (sp) sp.textContent = h.par;
+  const nm = $('#signName'); if (nm) nm.textContent = h.name;
+  const el = selEl(), m = $('#selMeta'); if (el && m) m.textContent = selMeta(el);
+}
+function renderAll(force) { renderTop(); renderToolbar(); renderHint(); renderHolesList(); renderSide(force); render(); if (S.mode === 'sign') renderSign(); }
+
+/* ---------- panel events ---------- */
+const side = $('#side');
+let focusSnap = null, focusPushed = false;
+side.addEventListener('focusin', e => { if (e.target.matches('input,textarea,select') && curHole()) { focusSnap = snap(curHole()); focusPushed = false; } });
+function histFromFocus() { const h = curHole(); if (!h) return; if (!focusPushed) { pushRaw(h, focusSnap || snap(h)); focusPushed = true; } }
+
+function onPanelInput(e) {
+  const t = e.target, h = curHole(); if (!h || S.readOnly) return;
+  if (onSignInput(t, h)) return;
+  if (t.dataset.k) {
+    const el = selEl(); if (!el) return;
+    const def = Types[el.type], f = def && def.fields.find(x => x.key === t.dataset.k); if (!f) return;
+    histFromFocus();
+    let v;
+    if (f.type === 'checkbox') v = t.checked;
+    else if (f.type === 'number' || f.type === 'range') { v = parseFloat(t.value); if (!isFinite(v)) return; if (f.min != null) v = Math.max(f.min, v); if (f.max != null) v = Math.min(f.max, v); }
+    else v = t.value;
+    el.props[f.key] = v;
+    if (f.remember) rememberProp(el.type, f.key, v);
+    if (f.type === 'range') { const o = t.parentElement.querySelector('output'); if (o) o.textContent = v + (f.unit || ''); }
+    persist(h); render(); updateDerived(); renderHolesList();
+    if (f.rerender) renderSide(true);
+    return;
+  }
+  if (t.dataset.hf) {
+    histFromFocus();
+    const k = t.dataset.hf;
+    if (k === 'number') { if (!t.value.trim()) return; h.number = holeNum(t.value); sortHoles(); }
+    else if (k === 'par') { const v = parseInt(t.value, 10); if (!isFinite(v)) return; h.par = clamp(v, 2, 9); }
+    else if (k === 'distOverride') { const v = parseFloat(t.value); h.distOverride = isFinite(v) ? Math.max(0, fromUnits(v)) : null; }
+    else if (k === 'name') h.name = t.value.slice(0, 80);
+    else if (k === 'notes') h.notes = t.value.slice(0, 2000);
+    persist(h); updateDerived(); renderHolesList(); render();
+    if (S.mode === 'sign') renderSign();
+    return;
+  }
+  if (t.dataset.bg && h.bg) {
+    histFromFocus();
+    if (t.dataset.bg === 'opacity') { h.bg.opacity = clamp(parseFloat(t.value) || 0, 0, 1); const o = t.parentElement.querySelector('output'); if (o) o.textContent = Math.round(h.bg.opacity * 100) + '%'; }
+    if (t.dataset.bg === 'w') { const v = parseFloat(t.value); if (!isFinite(v) || v <= 0) return; const cx = h.bg.x + h.bg.w / 2, cy = h.bg.y + h.bg.w * h.bg.aspect / 2; h.bg.w = fromUnits(v); h.bg.x = cx - h.bg.w / 2; h.bg.y = cy - h.bg.w * h.bg.aspect / 2; }
+    persist(h); render();
+  }
+}
+side.addEventListener('input', e => { if (!e.target.matches('[type=checkbox],[type=radio],select,[type=file]')) onPanelInput(e); });
+side.addEventListener('change', e => { if (e.target.matches('[data-act="tplimport"]')) { const f = e.target.files && e.target.files[0]; if (f) importTemplate(f); e.target.value = ''; } });
+side.addEventListener('change', e => { if (e.target.matches('[data-act="logofile"]')) { const f = e.target.files && e.target.files[0]; if (f) addLogo(f); e.target.value = ''; } });
+side.addEventListener('change', e => {
+  if (e.target.matches('[data-act="logofile"],[data-act="tplimport"]')) return;
+  if (e.target.matches('[data-act="bgfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addBackground(f); e.target.value = ''; return; }
+  if (e.target.matches('[type=checkbox],[type=radio],select')) onPanelInput(e);
+});
+side.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.matches('[type=file]')) return;
+  const h = curHole(), act = b.dataset.act;
+  if (act === 'preset') { const p = PRESETS[b.dataset.preset]; if (!p || S.readOnly) return; T.colors = { ...p.colors }; T.fairwayOpacity = p.opacity; Object.assign(T, { flightDash: true, showArrow: false, effect: 'none', showCompass: false }, p.opts || {}); if (p.layout) T.layout = sanitizeTemplate({ ...T, layout: { ...T.layout, ...p.layout } }).layout; T.preset = b.dataset.preset; Store.saveTemplate(); renderSide(true); renderSign(); }
+  else if (act === 'tab') { S.signTab = b.dataset.tab === 'template' ? 'template' : 'hole'; renderSide(true); }
+  else if (act === 'tplsave') { const name = (($('#tplName') || {}).value || '').trim() || `Template ${LIB.length + 1}`; const it = { id: uid('t'), name: name.slice(0, 60), t: coreOf(sanitizeTemplate(T)) }; LIB.push(it); T.basedOn = it.id; Store.saveLib(); Store.saveTemplate(); renderSide(true); }
+  else if (act === 'tplapply') { const it = libItem(b.dataset.id); if (it) { applyCore(it.t, it.id); Store.saveTemplate(); renderSide(true); renderSign(); } }
+  else if (act === 'tplupdate') { const it = libItem(b.dataset.id); if (it) { it.t = coreOf(sanitizeTemplate(T)); Store.saveLib(); renderSide(true); } }
+  else if (act === 'tpldup') { const it = libItem(b.dataset.id); if (it) { LIB.splice(LIB.indexOf(it) + 1, 0, { id: uid('t'), name: (it.name + ' copy').slice(0, 60), t: JSON.parse(JSON.stringify(it.t)) }); Store.saveLib(); renderSide(true); } }
+  else if (act === 'tplexport') { const it = libItem(b.dataset.id); if (it) saveFile(slugify(it.name) + '-template.json', JSON.stringify({ app: 'hole-mapper-template', version: 1, name: it.name, template: it.t }, null, 2)); }
+  else if (act === 'tpldel') {
+    const id = b.dataset.id;
+    if (tplDelArmed !== id) { tplDelArmed = id; clearTimeout(tplDelTimer); tplDelTimer = setTimeout(() => { tplDelArmed = null; renderSide(true); }, 3500); renderSide(true); }
+    else { clearTimeout(tplDelTimer); tplDelArmed = null; LIB = LIB.filter(x => x.id !== id); if (T.basedOn === id) { T.basedOn = null; Store.saveTemplate(); } Store.saveLib(); renderSide(true); }
+  }
+  else if (act === 'signpng') exportSignPNG();
+  else if (act === 'signpdf') exportSignPDF();
+  else if (act === 'signreset' && h) { pushHist(h); h.sign = { rot: 0, zoom: 1, dx: 0, dy: 0 }; persist(h); renderSide(true); renderSign(); }
+  else if (act === 'logoremove') { T.logoAssetId = null; T.logoLocal = false; Store.saveTemplate(); renderSide(true); renderSign(); }
+  else if (act === 'delsel') deleteSel();
+  else if (act === 'tool-bg') setTool(S.tool === 'bg' ? 'select' : 'bg'), renderSide(true);
+  else if (act === 'tool-calib') setTool(S.tool === 'calib' ? 'select' : 'calib'), renderSide(true);
+  else if (act === 'bgremove' && h) { pushHist(h); h.bg = null; persist(h); setTool('select'); renderSide(true); }
+  else if (act === 'calibapply' && h && h.bg) applyCalibration(h);
+  else if (act === 'delhole' && h) {
+    if (!delHoleArmed) { delHoleArmed = setTimeout(() => { delHoleArmed = 0; renderSide(true); }, 3500); renderSide(true); return; }
+    clearTimeout(delHoleArmed); delHoleArmed = 0;
+    S.holes = S.holes.filter(x => x.id !== h.id); Store.remove(h.id);
+    S.curId = S.holes[0] ? S.holes[0].id : null; S.selId = null; fitView(); renderAll(true);
+  }
+});
+function applyCalibration(h) {
+  const v = parseFloat($('#calibDist').value), [a, b] = S.calib, measured = dist(a, b);
+  if (!isFinite(v) || v <= 0 || measured <= 0) return;
+  pushHist(h);
+  const f = fromUnits(v) / measured, sc = q => [a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f];
+  [h.bg.x, h.bg.y] = sc([h.bg.x, h.bg.y]); h.bg.w *= f;
+  if ($('#calibShapes').checked) for (const el of h.elements) el.pts = el.pts.map(sc);
+  persist(h); S.calib = []; setTool('select'); renderSide(true); renderHolesList(); fitView();
+}
+
+/* ---------- double-click a vertex to remove it ---------- */
+svg.addEventListener('dblclick', e => {
+  const v = e.target.closest('[data-v]'), el = selEl(), h = curHole();
+  if (!v || !el || S.readOnly) return;
+  const min = Types[el.type].kind === 'area' ? 3 : 2;
+  if (el.pts.length <= min) return;
+  pushHist(h); el.pts.splice(+v.dataset.v, 1); persist(h); render(); updateDerived();
+});
+
+/* ---------- background image ---------- */
+function readImage(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('Not an image')); img.src = fr.result; };
+    fr.onerror = () => rej(new Error('Read failed')); fr.readAsDataURL(file);
+  });
+}
+async function addBackground(file) {
+  const h = curHole(); if (!h || S.readOnly) return;
+  let img; try { img = await readImage(file); } catch (e) { setStatus('That file isn’t an image this browser can open.'); return; }
+  const max = 2400, sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  const aspect = cv.height / cv.width, W = svg.clientWidth, H = svg.clientHeight;
+  const center = toWorld({ x: W / 2, y: H / 2 }), w = Math.max(40, (W / S.view.s) * .8);
+  const geom = { x: center[0] - w / 2, y: center[1] - w * aspect / 2, w, aspect, opacity: .9, assetId: null, local: false };
+  pushHist(h);
+  if (Store.assets) {
+    setStatus('Uploading image…');
+    try {
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .86));
+      const r = await Store.assets.upload(blob);
+      if (!/^[0-9a-f]{32}$/.test(r.id)) throw new Error('bad id');
+      h.bg = { ...geom, assetId: r.id }; persist(h); renderSide(true); render(); return;
+    } catch (e) { setStatus('Upload failed, so the image is kept on this device.'); }
+  }
+  const data = cv.toDataURL('image/jpeg', .78);
+  S.localBg[h.id] = data;
+  try { localStorage.setItem('holemapper:bg:' + h.id, data); } catch (e) { setStatus('Image is too big to keep after a reload on this device.'); }
+  h.bg = { ...geom, local: true }; persist(h); renderSide(true); render();
+}
+
+/* ---------- top bar, hole list, toolbar events ---------- */
+$('#tools').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
+$('#hint').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'finish') finishDraft();
+  else if (a === 'cancel') cancelDraft();
+  else if (a === 'undopt' && S.draft) { S.draft.pts.pop(); if (!S.draft.pts.length) S.draft = null; renderHint(); render(); }
+  else if (a === 'tool-select') { setTool('select'); renderSide(true); }
+});
+$('#holeList').addEventListener('click', e => {
+  const b = e.target.closest('[data-hole]'); if (!b) return;
+  if (S.draft) S.draft = null;
+  S.curId = b.dataset.hole; S.selId = null; S.calib = []; if (S.tool === 'bg' || S.tool === 'calib') S.tool = 'select';
+  delHoleArmed = 0; renderAll(true); fitView();
+});
+$('#addHole').addEventListener('click', () => {
+  const n = S.holes.reduce((m, h) => Math.max(m, holeInt(h.number)), 0) + 1;
+  const h = newHole(Math.min(99, n)); S.holes.push(h); sortHoles(); S.curId = h.id; S.selId = null;
+  persist(h); setTool('select'); renderAll(true); fitView();
+});
+$('#courseName').addEventListener('input', e => { S.course.name = e.target.value.slice(0, 80); Store.saveCourse(); });
+document.querySelectorAll('[data-units]').forEach(b => b.addEventListener('click', () => { S.course.units = b.dataset.units; Store.saveCourse(); renderAll(true); }));
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#undoBtn').addEventListener('click', undo);
+$('#redoBtn').addEventListener('click', redo);
+$('#zoomIn').addEventListener('click', () => zoomAt({ x: svg.clientWidth / 2, y: svg.clientHeight / 2 }, 1.35));
+$('#zoomOut').addEventListener('click', () => zoomAt({ x: svg.clientWidth / 2, y: svg.clientHeight / 2 }, 1 / 1.35));
+$('#fitBtn').addEventListener('click', fitView);
+
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  if (typing) return;
+  const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (e.key === 'Escape' && !$('#courseMenu').hidden) { toggleCourseMenu(false); $('#courseMenuBtn').focus(); return; }
+  if (e.key === ' ') { spaceDown = true; svg.classList.add('grab'); e.preventDefault(); return; }
+  if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && key === 'y') { e.preventDefault(); redo(); return; }
+  if (mod) return;
+  if (S.mode === 'sign') return;
+  if (e.key === 'Escape') { if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
+  if (e.key === 'Enter' && S.draft) { finishDraft(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selId) { e.preventDefault(); deleteSel(); return; }
+  if (S.readOnly) return;
+  if (key === SELECT_TOOL.key) { setTool('select'); return; }
+  const t = Object.values(Types).find(t => t.key === key); if (t) setTool(t.type);
+});
+document.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; svg.classList.toggle('grab', S.tool === 'bg'); } });
+window.addEventListener('resize', render);
+
+/* ============================================================
+   Export and import
+   ============================================================ */
+async function saveFile(filename, data) {
+  if (!Store.downloads) {
+    if (!STANDALONE) return;
+    /* Downloaded copy of the page: a normal browser download works here. */
+    const types = { json: 'application/json', png: 'image/png', pdf: 'application/pdf' };
+    const blob = data instanceof Blob ? data : new Blob([data], { type: types[filename.split('.').pop()] || 'application/octet-stream' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return;
+  }
+  try { await Store.downloads.save({ filename, data }); }
+  catch (e) { if (e && e.code !== 'declined') setStatus('Couldn’t save the file here.'); }
+}
+/* ---------- project files (standalone app): everything in one file ---------- */
+async function saveProject() {
+  const prev = $('#status').textContent; setStatus('Packing project…');
+  const backgrounds = {};
+  for (const h of S.holes) if (h.bg) { const d = await toDataURL(bgSrc(h), 'image/jpeg').catch(() => null); if (d) backgrounds[h.id] = d; }
+  const logo = await toDataURL(logoSrc(), 'image/png').catch(() => null);
+  const data = { app: 'hole-mapper-project', version: 1, savedAt: new Date().toISOString(), course: S.course, holes: S.holes, template: T, library: LIB, lastProps, logo, backgrounds };
+  setStatus(prev);
+  saveFile(courseSlug() + '.basketweaver.json', JSON.stringify(data));
+}
+function openProject(o, fname) {
+  const bgs = (o.backgrounds && typeof o.backgrounds === 'object') ? o.backgrounds : {}, holes = [];
+  S.localBg = {};
+  for (const raw of (Array.isArray(o.holes) ? o.holes : [])) {
+    const h = sanitizeHole(raw); if (!h) continue;
+    const oldId = h.id; h.id = uid('h');
+    if (h.bg) {
+      const d = bgs[oldId];
+      if (typeof d === 'string' && d.startsWith('data:image/')) { S.localBg[h.id] = d; try { localStorage.setItem('holemapper:bg:' + h.id, d); } catch (e) { setStatus('Some aerial images didn’t fit in this browser’s storage.'); } h.bg.local = true; h.bg.assetId = null; }
+      else h.bg = null;
+    }
+    holes.push(h);
+  }
+  if (o.course) { S.course.name = String(o.course.name || 'My course').slice(0, 80); S.course.units = o.course.units === 'ft' ? 'ft' : 'm'; }
+  S.holes = holes.length ? holes : [newHole(1)]; sortHoles();
+  T = sanitizeTemplate(o.template);
+  if (typeof o.logo === 'string' && o.logo.startsWith('data:image/')) { S.logoData = o.logo; try { localStorage.setItem(logoKey(), o.logo); } catch (e) { } T.logoLocal = true; T.logoAssetId = null; }
+  else { S.logoData = null; T.logoLocal = false; T.logoAssetId = null; }
+  if (Array.isArray(o.library)) { const have = new Set(LIB.map(x => x.id)); for (const it of sanitizeLib(o.library)) if (!have.has(it.id)) LIB.push(it); Store.saveLib(); }
+  if (o.lastProps && typeof o.lastProps === 'object') for (const [t, v] of Object.entries(o.lastProps)) if (Types[t] && v && typeof v === 'object') for (const [k, n] of Object.entries(v)) if (typeof n === 'number' && isFinite(n)) rememberProp(t, k, n);
+  S.curId = S.holes[0].id; S.selId = null; S.hist = {}; S.draft = null;
+  Store.local(); renderAll(true); fitView();
+  setStatus(`Imported ${S.course.name}`);
+}
+$('#jsonBtn').addEventListener('click', () => {
+  if (STANDALONE) { saveProject(); return; }
+  const holes = S.holes.map(h => { const c = JSON.parse(JSON.stringify(h)); if (c.bg && c.bg.local) c.bg = null; return c; });
+  const slug = (S.course.name || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
+  saveFile(slug + '-holes.json', JSON.stringify({ app: 'hole-mapper', version: 1, course: S.course, holes }, null, 2));
+});
+async function handleImportFile(f) {
+  if (!f || S.readOnly) return;
+  let o;
+  try { o = JSON.parse(await f.text()); } catch (err) { setStatus('That file isn’t a course export.'); return; }
+  const fileName = f.name.replace(/\.json$/i, '').replace(/\.(basketweaver|basketcase|chainline|holemap)$/i, '');
+  if (!Store.db) {
+    // Local courses: every import becomes its own course.
+    if (o && o.app === 'hole-mapper-project') { if (createCourse((o.course && o.course.name) || fileName)) openProject(o, f.name); return; }
+    const list = (o && Array.isArray(o.holes) ? o.holes : []).map(sanitizeHole).filter(Boolean);
+    if (!list.length) { setStatus('No holes found in that file.'); return; }
+    if (!createCourse((o.course && o.course.name) || fileName)) return;
+    if (o.course && o.course.units) S.course.units = o.course.units === 'ft' ? 'ft' : 'm';
+    for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && (h.bg.local || h.bg.assetId)) h.bg = null; }
+    S.holes = list; sortHoles(); S.curId = S.holes[0].id; S.selId = null;
+    Store.local(); renderAll(true); fitView();
+    setStatus(`Imported ${S.course.name}`);
+    return;
+  }
+  const list = (o && Array.isArray(o.holes) ? o.holes : []).map(sanitizeHole).filter(Boolean);
+  if (!list.length) { setStatus('No holes found in that file.'); return; }
+  for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && h.bg.local) h.bg = null; S.holes.push(h); persist(h); }
+  sortHoles(); S.curId = list[0].id; S.selId = null; renderAll(true); fitView();
+  setStatus(`Imported ${list.length} hole${list.length === 1 ? '' : 's'}`);
+}
+$('#importFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleImportFile(f); });
+$('#courseMenuBtn').addEventListener('click', () => toggleCourseMenu());
+document.addEventListener('pointerdown', e => { if (!$('#courseMenu').hidden && !e.target.closest('#courseMenuWrap')) toggleCourseMenu(false); });
+$('#courseMenu').addEventListener('click', e => {
+  const c = e.target.closest('[data-course]');
+  if (c) { if (c.dataset.course !== COURSES.active) { switchCourse(c.dataset.course); setStatus(`Opened ${S.course.name}`); } toggleCourseMenu(false); return; }
+  const a = e.target.closest('[data-cact]'); if (!a) return;
+  const act = a.dataset.cact;
+  if (act === 'new') { toggleCourseMenu(false); if (createCourse('New course')) { const i = $('#courseName'); i.focus(); i.select(); setStatus('New course. Type its name above.'); } }
+  else if (act === 'export') { toggleCourseMenu(false); saveProject(); }
+  else if (act === 'delete') {
+    if (!courseDelArmed) { courseDelArmed = true; renderCourseMenu(); clearTimeout(courseDelTimer); courseDelTimer = setTimeout(() => { courseDelArmed = false; if (!$('#courseMenu').hidden) renderCourseMenu(); }, 3500); return; }
+    clearTimeout(courseDelTimer); courseDelArmed = false; toggleCourseMenu(false); deleteCurrentCourse();
+  }
+});
+$('#courseMenu').addEventListener('change', e => { if (e.target.id === 'courseImport') { const f = e.target.files && e.target.files[0]; e.target.value = ''; toggleCourseMenu(false); handleImportFile(f); } });
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+$('#pngBtn').addEventListener('click', async () => {
+  const h = curHole(); if (!h) return;
+  const b = bounds(h); if (!b) { setStatus('Add something to the hole first.'); return; }
+  const pad = 12, bx = b.x0 - pad, by = b.y0 - pad, bw = b.x1 - b.x0 + pad * 2, bh = b.y1 - b.y0 + pad * 2;
+  const sc = clamp(1600 / Math.max(bw, bh), 2, 24), W = Math.round(bw * sc), Hm = Math.round(bh * sc), head = 96;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = Hm + head;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#79a05a'; c.fillRect(0, head, W, Hm);
+  const src = bgSrc(h);
+  if (src) { try { const im = await loadImg(src); c.globalAlpha = h.bg.opacity; c.drawImage(im, (h.bg.x - bx) * sc, (h.bg.y - by) * sc + head, h.bg.w * sc, h.bg.w * h.bg.aspect * sc); c.globalAlpha = 1; } catch (e) { } }
+  const k = 1 / sc, ctx = { k, hole: h, export: true };
+  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hm}" viewBox="${f3(bx)} ${f3(by)} ${f3(bw)} ${f3(bh)}"><defs>${defsHTML(k)}</defs>${elementsSVG(h.elements, ctx, null)}</svg>`;
+  try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr)); c.drawImage(im, 0, head); }
+  catch (e) { setStatus('Couldn’t draw the hole image.'); return; }
+  c.fillStyle = '#1d4a37'; c.fillRect(0, 0, W, head);
+  c.fillStyle = '#f2c230'; c.font = '700 64px "Barlow Condensed","Arial Narrow",sans-serif'; c.textBaseline = 'middle';
+  c.fillText(String(h.number), 28, head / 2 + 2);
+  const nw = c.measureText(String(h.number)).width;
+  c.fillStyle = '#eef6f1'; c.font = '600 30px "Barlow Condensed","Arial Narrow",sans-serif';
+  const d = holeDistance(h);
+  c.fillText(`Par ${h.par}${d == null ? '' : '   ' + fmt(d)}`, 28 + nw + 24, head / 2 - 13);
+  c.font = '500 22px "Barlow","Arial",sans-serif'; c.globalAlpha = .8;
+  c.fillText([S.course.name, h.name].filter(Boolean).join(', '), 28 + nw + 24, head / 2 + 19); c.globalAlpha = 1;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (blob) saveFile(`hole-${fileNum(h.number)}.png`, blob);
+});
+
+/* ============================================================
+   Start
+   ============================================================ */
+initCourses();
+loadLocal();
+loadTemplateLocal();
+loadLibLocal();
+window.addEventListener('load', () => { if (S.mode === 'sign') renderSide(); });
+try { const lp = JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); if (lp && typeof lp === 'object') for (const [t, o] of Object.entries(lp)) if (Types[t] && o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && isFinite(v)) (lastProps[t] || (lastProps[t] = {}))[k] = v; } catch (e) { }
+renderAll(true);
+requestAnimationFrame(fitView);
+initCapabilities();
+</script>
+</body>
+</html>

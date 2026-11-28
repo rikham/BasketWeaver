@@ -1,0 +1,27 @@
+# Basket Weaver
+
+Make disc golf hole maps and tee signs. Works offline in your browser.
+
+- Draw holes: tee pads, baskets with circles, flight paths with fairway corridors, OB lines with tick marks, mandos, trees, hazards, drop zones, direction arrows, paths and notes.
+- Trace over an aerial screenshot and set its scale.
+- Turn every hole into a tee sign. The map turns so the tee is at the bottom and the basket at the top.
+- Design your own sign template: layout, colors, fonts, logo. Ten starting styles, including a pirate treasure map.
+- Save signs as PNG, or all holes as one PDF.
+- Keep several courses, and export or import them as files.
+
+## Use it
+
+Download [`docs/index.html`](docs/index.html) and open it in your browser. That's all.
+Your work is saved in that browser. Use **Courses → Export this course** now and then as a backup.
+
+## Develop
+
+Edit `src/index.html`, then build the single offline file:
+
+    node build.mjs
+
+See `CLAUDE.md` for how the code is organised.
+
+## Licences
+
+Fonts: Barlow and Barlow Condensed, SIL Open Font License. PDF export: jsPDF, MIT. See `licenses/`.

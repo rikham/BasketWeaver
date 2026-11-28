@@ -1,0 +1,47 @@
+# Basket Weaver
+
+Disc golf hole maps and tee signs, in one HTML file that runs offline in a browser.
+Users draw holes on a map (tees, baskets, flight paths, OB lines, trees, mandos, hazards, drop zones, paths),
+then turn each hole into a printable tee sign from a shared, editable template.
+
+## Files
+
+- `src/index.html` is the whole app: HTML, CSS and JavaScript in one file. Edit this.
+- `src/vendor/` holds the fonts (Barlow, Barlow Condensed) and jsPDF, loaded locally so `src/index.html` also runs offline.
+- `build.mjs` builds `docs/index.html`, a single self-contained file with the fonts and jsPDF embedded. Run `node build.mjs` (no npm install needed).
+- `docs/index.html` is the built app. It is what users download, and what GitHub Pages serves. Never edit it by hand; rebuild it.
+
+After changing `src/index.html`, run `node build.mjs` and commit both files.
+
+## Testing
+
+Open `src/index.html` directly in a browser (double-click, or `start src\index.html` on Windows). No server is needed.
+There is no test suite yet. When checking a change, exercise it in the browser: draw elements in Map view,
+switch to Sign view, and try export (PNG, PDF, Export course, Import course).
+If Playwright is available, a headless check of `docs/index.html` with network blocked confirms it works offline.
+
+## Code map (src/index.html, top to bottom)
+
+1. **CSS.** Color tokens on `:root` with dark-mode overrides. Layouts: three columns above 1100px, map plus sidebar from 600 to 1100px, one column with the map pinned on phones.
+2. **Helpers.** `$`, `esc` (HTML escape), `num`, `clamp`, `f3` (round to 3 decimals), `safeColor`, `txt()` (SVG text with halo), and the geometry helpers (`pathD`, `samplePath`, `pointAtLen`, Catmull-Rom curves).
+3. **Element registry.** Every map graphic is one `registerType({...})` block: `type`, `label`, `key` (keyboard shortcut), `kind` (`point` | `line` | `area`), `icon`, `hint`, `defaults`, `fields` (drive the side panel), `render(el, ctx)`, optional `renderUnder` (drawn beneath everything, e.g. fairway corridors and paths), `shape`, `hitRadius`, `layer`, `noFit` (ignored when fitting the view), `angleKeys` (props that rotate with the map on signs), `sticky` (tool stays active). Fields with `remember: true` become the default for the next element of that type (`rememberProp`, `startProps`).
+   - To add a new graphic, add one `registerType` block. The toolbar and panel pick it up automatically.
+   - Renders work in world meters. `ctx.k` converts screen pixels to meters, so `12 * k` means 12 px.
+   - `ctx.theme` is set on signs (from the template). Use `th(ctx, key, value, default)` so elements left at their default color take the template color.
+4. **State.** `S` holds the app state: holes, current hole, selection, tool, view, mode (`map` | `sign`). Holes are sanitized on load (`sanitizeHole`, `sanitizeEl`). Hole numbers are short strings like `5b`.
+5. **Undo/redo**, per hole, as JSON snapshots.
+6. **Storage.** `Store` saves to `localStorage` per course. In the claude.ai version, `Store.db` syncs to a shared database; in the standalone file `STANDALONE` is true and `Store.db` stays null.
+7. **Courses.** An index (`holemapper:courses`) plus one record per course (`holemapper:c:<id>`). Aerial images are under `holemapper:bg:<holeId>`, logos under `holemapper:logo:<courseId>`. Template library: `holemapper:tpllib` (shared by all courses).
+8. **Sign templates.** `PRESETS` (color styles), `LAYOUT_DEFAULT`, `sanitizeTemplate`, `signLayout()` (where blocks sit on the 924 × 1307 sign), `signTransform()` (turns the hole so the tee is at the bottom and fits the map box), `signSVG()` (builds the whole sign as SVG), `agedDefs`/`compassRose` (treasure-map effect). The saved template library (`LIB`) stores look only; title, logo and footer are course content (`CONTENT_KEYS`).
+9. **Map rendering and interaction.** `draw()` renders the editor map; `elementsSVG()` handles layering. Pointer handling covers pan, pinch zoom, moving, vertex editing and drawing.
+10. **Panels.** `renderSide()` (map mode) and `renderSignSide()` (sign mode, with "This hole" and "Template editor" tabs). Panel inputs use `data-k` (element props), `data-hf` (hole fields), `data-bg`, `data-sg` (sign framing), `data-tp`, `data-tl`, `data-tc` (template).
+11. **Export and import.** `saveFile()` (browser download in the standalone file), PNG and PDF export through a canvas, `saveProject()`/`openProject()`, `handleImportFile()`.
+
+## Rules
+
+- Keep it one file with no build-time dependencies, so it keeps working offline.
+- Never rename existing `localStorage` keys or the `app: 'hole-mapper-project'` tag in export files. Users' saved courses and old exports depend on them. Old names (Hole Mapper, Chainline, Basket Case) still appear in keys and file checks on purpose.
+- Escape any user text with `esc()` before it goes into HTML or SVG, and pass colors through `safeColor()`.
+- Sanitize anything loaded from storage or files (see the `sanitize*` functions) and keep loading tolerant of old data.
+- Interface text: sentence case, plain words, typographic apostrophes (’) and quotes (“ ”) in visible text.
+- The sign preview and the exported PNG/PDF come from the same `signSVG()`, so check both when changing signs. Exported images can't load web fonts or external images; images are converted to data URLs first (`toDataURL`).
