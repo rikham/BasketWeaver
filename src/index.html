@@ -826,7 +826,7 @@ const pct = v => Math.round(v * 100) + '%';
 const SG_FMT = { rot: v => Math.round(v) + '°', zoom: pct, dx: v => Math.round(v * 100), dy: v => Math.round(v * 100) };
 const TP_FMT = { aerialOpacity: pct, fairwayOpacity: pct, labelScale: v => (+v).toFixed(1) + '×', padding: pct };
 const TL_FMT = { headerH: v => Math.round(v), colW: v => Math.round(v), frameW: v => Math.round(v), radius: v => Math.round(v), numberScale: pct, notesSize: v => Math.round(v) };
-const LAYOUT_DEFAULT = { mapSide: 'right', showHeader: true, headerH: 258, titleAlign: 'left', colW: 253, frameW: 10, radius: 16, font: 'arial', numberScale: 1, parLabel: 'PAR', showDistance: true, notesSize: 28 };
+const LAYOUT_DEFAULT = { style: 'rail', distLabel: 'Length', mapSide: 'left', showHeader: true, headerH: 258, titleAlign: 'left', colW: 253, frameW: 10, radius: 16, font: 'arial', numberScale: 1, parLabel: 'Par', showDistance: true, notesSize: 28 };
 function defaultTemplate() {
   return { preset: 'parkland', colors: { ...PRESETS.parkland.colors }, fairwayOpacity: PRESETS.parkland.opacity, title: '', footer: '', logoAssetId: null, logoLocal: false, logoAspect: 1, flightDash: true, showArrow: false, showLengths: false, showRingLabel: false, showObLabels: false, showAerial: false, aerialOpacity: .55, labelScale: 2.2, rotation: 'auto', padding: .08, effect: 'none', showCompass: false, layout: { ...LAYOUT_DEFAULT }, basedOn: null };
 }
@@ -848,7 +848,10 @@ function sanitizeTemplate(o) {
   t.logoAssetId = /^[0-9a-f]{32}$/.test(o.logoAssetId || '') ? o.logoAssetId : null;
   const L = (o.layout && typeof o.layout === 'object') ? o.layout : {};
   t.layout = {
-    mapSide: L.mapSide === 'left' ? 'left' : 'right',
+    style: L.style === 'column' ? 'column' : 'rail',
+    distLabel: String(L.distLabel ?? 'Length').slice(0, 12),
+    // Templates from before the info rail: switch to the rail, with the info on the right.
+    mapSide: !('style' in L) && Object.keys(L).length ? 'left' : (L.mapSide === 'right' ? 'right' : 'left'),
     showHeader: typeof L.showHeader === 'boolean' ? L.showHeader : true,
     headerH: clamp(num(L.headerH, 258), 140, 420),
     titleAlign: L.titleAlign === 'center' ? 'center' : 'left',
@@ -968,20 +971,46 @@ function signSVG(h, o = {}) {
     const center = L.titleAlign === 'center';
     s += `<text x="${f3(center ? tx + avail / 2 : tx)}" y="${f3(cy)}" font-size="${f3(ts)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle" text-anchor="${center ? 'middle' : 'start'}">${esc(title)}</text>`;
   }
-  const cx0 = G.colX, cw = G.colW, inner = cw - 2 * fw, mid = cx0 + cw / 2, nbH = 212;
-  s += `<rect x="${cx0}" y="${G.top}" width="${cw}" height="${G.bottom - G.top}" rx="${R + 2}" fill="${c.frame}"/>`;
-  s += `<rect x="${cx0 + fw}" y="${G.top + fw}" width="${inner}" height="${nbH}" rx="${Math.max(0, R - 4)}" fill="${c.numberBox}"/>`;
-  const nsz = Math.min(fitSize(h.number, F, inner - 24, (String(h.number).length > 1 ? 150 : 178) * L.numberScale), nbH * .85);
-  s += `<text x="${f3(mid)}" y="${f3(G.top + fw + nbH / 2 + 2)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
-  const bandY = G.top + fw + nbH, parText = (L.parLabel ? L.parLabel + ' ' : '') + h.par;
-  s += `<text x="${f3(mid)}" y="${f3(bandY + 65)}" font-size="${f3(fitSize(parText, F, inner - 8, 74))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(parText)}</text>`;
-  const d = holeDistance(h);
-  if (L.showDistance && d != null) s += `<text x="${f3(mid)}" y="${f3(bandY + 133)}" font-size="${f3(fitSize(fmt(d), F, inner - 8, 58))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(fmt(d))}</text>`;
-  const nY = bandY + (L.showDistance ? 172 : 112) - (10 - fw), nH = G.bottom - fw - nY;
-  if (nH > 40) {
-    s += `<rect x="${cx0 + fw}" y="${f3(nY)}" width="${inner}" height="${f3(nH)}" rx="${Math.max(0, R - 4)}" fill="${c.notesBox}"/>`;
-    const ns = L.notesSize, lhgt = ns * 1.18, maxLines = Math.max(0, Math.floor((nH - 28) / lhgt));
-    wrapText(h.notes, `${ns}px ${F}`, inner - 28).slice(0, maxLines).forEach((ln, i) => { if (ln) s += `<text x="${cx0 + fw + 14}" y="${f3(nY + 14 + ns * .9 + i * lhgt)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
+  if (L.style === 'column') {
+    const cx0 = G.colX, cw = G.colW, inner = cw - 2 * fw, mid = cx0 + cw / 2, nbH = 212;
+    s += `<rect x="${cx0}" y="${G.top}" width="${cw}" height="${G.bottom - G.top}" rx="${R + 2}" fill="${c.frame}"/>`;
+    s += `<rect x="${cx0 + fw}" y="${G.top + fw}" width="${inner}" height="${nbH}" rx="${Math.max(0, R - 4)}" fill="${c.numberBox}"/>`;
+    const nsz = Math.min(fitSize(h.number, F, inner - 24, (String(h.number).length > 1 ? 150 : 178) * L.numberScale), nbH * .85);
+    s += `<text x="${f3(mid)}" y="${f3(G.top + fw + nbH / 2 + 2)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
+    const bandY = G.top + fw + nbH, parText = (L.parLabel ? L.parLabel + ' ' : '') + h.par;
+    s += `<text x="${f3(mid)}" y="${f3(bandY + 65)}" font-size="${f3(fitSize(parText, F, inner - 8, 74))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(parText)}</text>`;
+    const d = holeDistance(h);
+    if (L.showDistance && d != null) s += `<text x="${f3(mid)}" y="${f3(bandY + 133)}" font-size="${f3(fitSize(fmt(d), F, inner - 8, 58))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(fmt(d))}</text>`;
+    const nY = bandY + (L.showDistance ? 172 : 112) - (10 - fw), nH = G.bottom - fw - nY;
+    if (nH > 40) {
+      s += `<rect x="${cx0 + fw}" y="${f3(nY)}" width="${inner}" height="${f3(nH)}" rx="${Math.max(0, R - 4)}" fill="${c.notesBox}"/>`;
+      const ns = L.notesSize, lhgt = ns * 1.18, maxLines = Math.max(0, Math.floor((nH - 28) / lhgt));
+      wrapText(h.notes, `${ns}px ${F}`, inner - 28).slice(0, maxLines).forEach((ln, i) => { if (ln) s += `<text x="${cx0 + fw + 14}" y="${f3(nY + 14 + ns * .9 + i * lhgt)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
+    }
+  } else {
+    /* Info rail: a basket-style number badge, par and length tiles, and a notes card with an accent stripe. */
+    const cx0 = G.colX, cw = G.colW, mid = cx0 + cw / 2, top = G.top, rr = Math.max(0, R - 4);
+    const r = Math.min(cw / 2 - 4, 122), cyB = top + r, ri = r - 18;
+    s += `<circle cx="${f3(mid)}" cy="${f3(cyB)}" r="${f3(r - 3)}" fill="none" stroke="${c.frame}" stroke-width="5" stroke-dasharray="16 10"/>`;
+    s += `<circle cx="${f3(mid)}" cy="${f3(cyB)}" r="${f3(ri)}" fill="${c.numberBox}" stroke="${c.frame}" stroke-width="${f3(Math.max(2, fw * 1.2))}"/>`;
+    const nsz = Math.min(fitSize(h.number, F, ri * 1.45, 170 * L.numberScale), ri * 1.15 * L.numberScale);
+    s += `<text x="${f3(mid)}" y="${f3(cyB + 3)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
+    const d = holeDistance(h), tiles = [[L.parLabel, String(h.par)]];
+    if (L.showDistance && d != null) tiles.push([L.distLabel, fmt(d)]);
+    const sy = top + 2 * r + 22, sh = 132, gap = 14, tw = (cw - gap * (tiles.length - 1)) / tiles.length;
+    tiles.forEach(([lab, val], i) => {
+      const x = cx0 + i * (tw + gap), tx = x + tw / 2;
+      s += `<rect x="${f3(x)}" y="${f3(sy)}" width="${f3(tw)}" height="${sh}" rx="${rr}" fill="${c.frame}"/>`;
+      if (lab) s += `<text x="${f3(tx)}" y="${f3(sy + 32)}" font-size="${f3(fitSize(lab, F, tw - 20, 24))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" opacity=".78" text-anchor="middle" dominant-baseline="central">${esc(lab)}</text>`;
+      s += `<text x="${f3(tx)}" y="${f3(sy + (lab ? 86 : sh / 2))}" font-size="${f3(fitSize(val, F, tw - 20, tiles.length > 1 ? 62 : 78))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(val)}</text>`;
+    });
+    const ny = sy + sh + 22, nh = G.bottom - ny;
+    if (nh > 40) {
+      s += `<clipPath id="${pfx}nclip"><rect x="${cx0}" y="${f3(ny)}" width="${cw}" height="${f3(nh)}" rx="${rr}"/></clipPath>`;
+      s += `<g clip-path="url(#${pfx}nclip)"><rect x="${cx0}" y="${f3(ny)}" width="${cw}" height="${f3(nh)}" fill="${c.notesBox}"/><rect x="${cx0}" y="${f3(ny)}" width="${f3(Math.max(4, fw * .8))}" height="${f3(nh)}" fill="${c.frame}"/></g>`;
+      const ns = L.notesSize, lh = ns * 1.18, pad = Math.max(4, fw * .8) + 16, maxLines = Math.max(0, Math.floor((nh - 30) / lh));
+      wrapText(h.notes, `${ns}px ${F}`, cw - pad - 16).slice(0, maxLines).forEach((ln, i) => { if (ln) s += `<text x="${f3(cx0 + pad)}" y="${f3(ny + 18 + ns * .9 + i * lh)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
+    }
   }
   s += `<g clip-path="url(#${pfx}clip)"><rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="${c.map}"/>`;
   if (T.showAerial && o.aerial && h.bg) s += `<g transform="translate(${f3(tf.ox)} ${f3(tf.oy)}) scale(${f3(tf.s)})"><g transform="rotate(${f3(tf.theta)} ${f3(tf.c[0])} ${f3(tf.c[1])})"><image href="${esc(o.aerial)}" x="${f3(h.bg.x)}" y="${f3(h.bg.y)}" width="${f3(h.bg.w)}" height="${f3(h.bg.w * h.bg.aspect)}" opacity="${T.aerialOpacity}" preserveAspectRatio="none"/></g></g>`;
@@ -1068,7 +1097,8 @@ function renderSignSide() {
     <label class="fld"><span>Footer text</span><input type="text" maxlength="120" data-tp="footer" value="${esc(T.footer)}" placeholder="Club website or sponsor" ${dis}></label>
   </section>`;
   html += `<section class="card"><h2>Layout</h2>
-    ${sel('data-tl="mapSide"', 'Map position', [['right', 'Map on the right'], ['left', 'Map on the left']], L.mapSide)}
+    ${sel('data-tl="style"', 'Info layout', [['rail', 'Info rail: number badge, tiles and notes'], ['column', 'Classic column']], L.style)}
+    ${sel('data-tl="mapSide"', 'Info position', [['left', 'Info on the right'], ['right', 'Info on the left']], L.mapSide)}
     ${chk('data-tl="showHeader"', L.showHeader, 'Show header with title and logo')}
     ${L.showHeader ? rng('data-tl="headerH"', 'Header height', 140, 420, 2, L.headerH, TL_FMT.headerH) + sel('data-tl="titleAlign"', 'Title alignment', [['left', 'Left'], ['center', 'Centered']], L.titleAlign) : ''}
     ${rng('data-tl="colW"', 'Info column width', 180, 380, 1, L.colW, TL_FMT.colW)}
@@ -1077,6 +1107,7 @@ function renderSignSide() {
     ${sel('data-tl="font"', 'Typeface', Object.entries(FONTS).map(([v, f]) => [v, f[0]]), L.font)}
     ${rng('data-tl="numberScale"', 'Hole number size', .5, 1.4, .05, L.numberScale, TL_FMT.numberScale)}
     <label class="fld"><span>Par label</span><input type="text" maxlength="12" data-tl="parLabel" value="${esc(L.parLabel)}" placeholder="Empty shows only the number" ${dis}></label>
+    ${L.style === 'rail' ? `<label class="fld"><span>Length label</span><input type="text" maxlength="12" data-tl="distLabel" value="${esc(L.distLabel)}" placeholder="Empty shows only the length" ${dis}></label>` : ''}
     ${chk('data-tl="showDistance"', L.showDistance, 'Show distance')}
     ${rng('data-tl="notesSize"', 'Sign text size', 16, 44, 1, L.notesSize, TL_FMT.notesSize)}
     ${rng('data-tp="padding"', 'Margin around the hole', 0, .4, .01, T.padding, TP_FMT.padding)}
@@ -1101,7 +1132,7 @@ function onSignInput(t, h) {
     const key = t.dataset.tl;
     if (t.type === 'checkbox') { T.layout[key] = t.checked; renderSide(true); }
     else if (t.type === 'range') { const v = parseFloat(t.value); if (!isFinite(v)) return true; T.layout[key] = v; const out = t.parentElement.querySelector('output'); if (out && TL_FMT[key]) out.textContent = TL_FMT[key](v); }
-    else T.layout[key] = t.value.slice(0, 12);
+    else { T.layout[key] = t.value.slice(0, 12); if (key === 'style') renderSide(true); }
     T.layout = sanitizeTemplate(T).layout;
     Store.saveTemplate(); renderSign(); updateTplStatus(); return true;
   }
