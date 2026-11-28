@@ -1234,8 +1234,8 @@ const FONTS = {
 const pct = v => Math.round(v * 100) + '%';
 const SG_FMT = { rot: v => Math.round(v) + '°', zoom: pct, dx: v => Math.round(v * 100), dy: v => Math.round(v * 100) };
 const TP_FMT = { sponsorH: v => Math.round(v), aerialOpacity: pct, fairwayOpacity: pct, labelScale: v => (+v).toFixed(1) + '×', padding: pct };
-const TL_FMT = { headerH: v => Math.round(v), colW: v => Math.round(v), frameW: v => Math.round(v), radius: v => Math.round(v), numberScale: pct, notesSize: v => Math.round(v) };
-const LAYOUT_DEFAULT = { style: 'rail', distLabel: 'Length', mapSide: 'left', showHeader: true, headerH: 258, titleAlign: 'left', colW: 253, frameW: 10, radius: 16, font: 'arial', numberScale: 1, parLabel: 'Par', showDistance: true, notesSize: 28 };
+const TL_FMT = { headerH: v => Math.round(v), colW: v => Math.round(v), frameW: v => Math.round(v), radius: v => Math.round(v), numberScale: pct, titleScale: pct, notesSize: v => Math.round(v) };
+const LAYOUT_DEFAULT = { style: 'rail', distLabel: 'Length', mapSide: 'left', showHeader: true, headerH: 258, titleAlign: 'left', colW: 253, frameW: 10, radius: 16, font: 'arial', numberScale: 1, titleScale: 1, parLabel: 'Par', showDistance: true, notesSize: 28 };
 function defaultTemplate() {
   return { preset: 'parkland', colors: { ...PRESETS.parkland.colors }, fairwayOpacity: PRESETS.parkland.opacity, title: '', footer: '', logoAssetId: null, logoLocal: false, logoAspect: 1, flightDash: true, showArrow: false, showLengths: false, showRingLabel: false, showObLabels: false, showAerial: false, aerialOpacity: .55, labelScale: 2.2, rotation: 'auto', padding: .08, effect: 'none', showCompass: false, showSponsor: false, sponsorCard: true, sponsorH: 150, sponsorAssetId: null, sponsorLocal: false, sponsorAspect: 1, layout: { ...LAYOUT_DEFAULT }, basedOn: null };
 }
@@ -1272,6 +1272,7 @@ function sanitizeTemplate(o) {
     radius: clamp(num(L.radius, 16), 0, 48),
     font: FONTS[L.font] ? L.font : 'arial',
     numberScale: clamp(num(L.numberScale, 1), .5, 1.4),
+    titleScale: clamp(num(L.titleScale, 1), .4, 1.6),
     parLabel: String(L.parLabel ?? 'PAR').slice(0, 12),
     showDistance: typeof L.showDistance === 'boolean' ? L.showDistance : true,
     notesSize: clamp(num(L.notesSize, 28), 16, 44),
@@ -1393,7 +1394,7 @@ function signSVG(h, o = {}) {
     const title = T.title || S.course.name || '', cy = (G.top - 40) / 2 + 10, lh = Math.min(150, G.top - 90);
     let tx = 60;
     if (o.logo && lh > 30) { const lw = Math.min(300, lh / T.logoAspect); s += `<image href="${esc(o.logo)}" x="60" y="${f3(cy - lh / 2)}" width="${f3(lw)}" height="${f3(lh)}" preserveAspectRatio="xMidYMid meet"/>`; tx += lw + 28; }
-    const avail = SW - 50 - tx, ts = fitSize(title, F, avail, Math.min(80, (G.top - 60) * .55));
+    const avail = SW - 50 - tx, ts = fitSize(title, F, avail, Math.min(80, (G.top - 60) * .55) * L.titleScale);
     const center = L.titleAlign === 'center';
     s += `<text x="${f3(center ? tx + avail / 2 : tx)}" y="${f3(cy)}" font-size="${f3(ts)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle" text-anchor="${center ? 'middle' : 'start'}">${esc(title)}</text>`;
   }
@@ -1533,7 +1534,7 @@ function renderSignSide() {
     ${sel('data-tl="style"', 'Info layout', [['rail', 'Info rail: number badge, tiles and notes'], ['column', 'Classic column']], L.style)}
     ${sel('data-tl="mapSide"', 'Info position', [['left', 'Info on the right'], ['right', 'Info on the left']], L.mapSide)}
     ${chk('data-tl="showHeader"', L.showHeader, 'Show header with title and logo')}
-    ${L.showHeader ? rng('data-tl="headerH"', 'Header height', 140, 420, 2, L.headerH, TL_FMT.headerH) + sel('data-tl="titleAlign"', 'Title alignment', [['left', 'Left'], ['center', 'Centered']], L.titleAlign) : ''}
+    ${L.showHeader ? rng('data-tl="headerH"', 'Header height', 140, 420, 2, L.headerH, TL_FMT.headerH) + sel('data-tl="titleAlign"', 'Title alignment', [['left', 'Left'], ['center', 'Centered']], L.titleAlign) + rng('data-tl="titleScale"', 'Title size', .4, 1.6, .05, L.titleScale, TL_FMT.titleScale) : ''}
     ${rng('data-tl="colW"', 'Info column width', 180, 380, 1, L.colW, TL_FMT.colW)}
     ${rng('data-tl="frameW"', 'Frame thickness', 0, 24, 1, L.frameW, TL_FMT.frameW)}
     ${rng('data-tl="radius"', 'Corner rounding', 0, 48, 1, L.radius, TL_FMT.radius)}
