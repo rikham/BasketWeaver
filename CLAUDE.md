@@ -7,6 +7,7 @@ then turn each hole into a printable tee sign from a shared, editable template.
 ## Files
 
 - `src/index.html` is the whole app: HTML, CSS and JavaScript in one file. Edit this.
+- `src/tracker.html` is a separate phone page that records one GPS trail (tee to basket) and saves it as a GPX file. `build.mjs` copies it to `docs/tracker.html`.
 - `src/vendor/` holds the fonts (Barlow, Barlow Condensed) and jsPDF, loaded locally so `src/index.html` also runs offline.
 - `build.mjs` builds `docs/index.html`, a single self-contained file with the fonts and jsPDF embedded. Run `node build.mjs` (no npm install needed).
 - `docs/index.html` is the built app. It is what users download, and what GitHub Pages serves. Never edit it by hand; rebuild it.
@@ -35,7 +36,8 @@ If Playwright is available, a headless check of `docs/index.html` with network b
 8. **Sign templates.** `PRESETS` (color styles), `LAYOUT_DEFAULT`, `sanitizeTemplate`, `signLayout()` (where blocks sit on the 924 × 1307 sign; `layout.style` is `rail`, the default info rail with a number badge, par and length tiles and a notes card, or `column`, the classic column), `signTransform()` (turns the hole so the tee is at the bottom and fits the map box), `signSVG()` (builds the whole sign as SVG), `agedDefs`/`compassRose` (treasure-map effect). The saved template library (`LIB`) stores look only; title, logo, footer and the sponsor logo settings are course content (`CONTENT_KEYS`). An optional sponsor logo takes the bottom-right corner of the sign; `signLayout(sponsorOn)` shortens whatever sits there.
 9. **Map rendering and interaction.** `draw()` renders the editor map; `elementsSVG()` handles layering. Pointer handling covers pan, pinch zoom, moving, vertex editing and drawing.
 10. **Panels.** `renderSide()` (map mode) and `renderSignSide()` (sign mode, with "This hole" and "Template editor" tabs). Panel inputs use `data-k` (element props), `data-hf` (hole fields), `data-bg`, `data-sg` (sign framing), `data-tp`, `data-tl`, `data-tc` (template).
-11. **Export and import.** `saveFile()` (browser download in the standalone file), PNG and PDF export through a canvas, `saveProject()`/`openProject()`, `handleImportFile()`.
+11. **GPS trail import.** `importGpxFlight()` reads a GPX file, converts it to local meters, simplifies it (`simplifyPts`), fits it from the tee to the basket by rotation and scale, and adds it as a `flight` element.
+12. **Export and import.** `saveFile()` (browser download in the standalone file), PNG and PDF export through a canvas, `saveProject()`/`openProject()`, `handleImportFile()`.
 
 ## Rules
 

@@ -31,3 +31,8 @@ if (external) throw new Error('Built file still loads from the internet: ' + ext
 mkdirSync(join(root, 'docs'), { recursive: true });
 writeFileSync(join(root, 'docs', 'index.html'), html);
 console.log(`Built docs/index.html (${Math.round(html.length / 1024)} KB)`);
+
+// The phone trail recorder is one standalone file with no dependencies; it ships next to the app.
+const tracker = readFileSync(join(src, 'tracker.html'), 'utf8');
+writeFileSync(join(root, 'docs', 'tracker.html'), tracker);
+console.log(`Copied docs/tracker.html (${Math.round(tracker.length / 1024)} KB)`);
