@@ -78,6 +78,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hole b{font:700 1.7rem/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:2ch;text-align:center}
 .hole span{font-size:.8rem;line-height:1.25;color:inherit;opacity:.8}
 .holes .add{margin:.2rem .5rem .8rem}
+.donate{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:1.1rem 1.2rem;max-width:min(92vw,380px);box-shadow:var(--shadow)}
+.donate::backdrop{background:rgba(0,0,0,.5)}
+.donate h2{margin:0 0 .4rem;font-size:1.15rem}
+.donate p{margin:0 0 .8rem;color:var(--muted)}
+.donate .btnrow{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
 
 .stage{position:relative;min-height:0;overflow:hidden;background:var(--grass)}
 #map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
@@ -619,7 +624,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <button class="btn" id="pngBtn" hidden>Save hole as PNG</button>
     <button class="btn" id="jsonBtn" hidden>Export course</button>
     <label class="btn" id="importLbl">Import<input type="file" accept=".json,application/json" class="vh" id="importFile"></label>
+    <button class="btn iconbtn" data-act="donate" title="Stötta oss" aria-label="Stötta oss"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.8a4.3 4.3 0 0 1 7.5 2.7c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
   </header>
+  <dialog class="donate" id="donateDlg" aria-labelledby="donateTitle">
+    <h2 id="donateTitle">Stötta oss</h2>
+    <p>Tycker du om appen? Swisha en frivillig donation till vår ideella förening för att stötta driften och banunderhållet.</p>
+    <div class="btnrow">
+      <a class="btn" id="donateSwish" href="swish://payment?data=%7B%22version%22%3A1%2C%22payee%22%3A%7B%22value%22%3A%221231334937%22%2C%22editable%22%3Afalse%7D%2C%22message%22%3A%7B%22value%22%3A%22Donation%22%2C%22editable%22%3Atrue%7D%7D">Öppna Swish</a>
+      <button type="button" class="btn" id="donateCopy">Kopiera nummer</button>
+      <button type="button" class="btn" id="donateClose">Stäng</button>
+    </div>
+  </dialog>
   <div class="main">
     <nav class="holes" aria-label="Holes">
       <ul id="holeList"></ul>
@@ -1139,6 +1154,7 @@ function renderCourseMenu() {
     <hr><button type="button" class="menu-item" data-cact="new" role="menuitem">New course</button>
     <label class="menu-item" role="menuitem">Import course<input type="file" accept=".json,application/json" class="vh" id="courseImport"></label>
     <button type="button" class="menu-item" data-cact="export" role="menuitem">Export this course</button>
+    <button type="button" class="menu-item" data-cact="donate" role="menuitem">Stötta oss</button>
     <button type="button" class="menu-item danger" data-cact="delete" role="menuitem">${courseDelArmed ? 'Click again to delete “' + esc(S.course.name) + '”' : 'Delete this course'}</button>`;
 }
 function toggleCourseMenu(open) {
@@ -2584,11 +2600,21 @@ $('#courseMenu').addEventListener('click', e => {
   const act = a.dataset.cact;
   if (act === 'new') { toggleCourseMenu(false); if (createCourse('New course')) { const i = $('#courseName'); i.focus(); i.select(); setStatus('New course. Type its name above.'); } }
   else if (act === 'export') { toggleCourseMenu(false); saveProject(); }
+  else if (act === 'donate') { toggleCourseMenu(false); openDonate(); }
   else if (act === 'delete') {
     if (!courseDelArmed) { courseDelArmed = true; renderCourseMenu(); clearTimeout(courseDelTimer); courseDelTimer = setTimeout(() => { courseDelArmed = false; if (!$('#courseMenu').hidden) renderCourseMenu(); }, 3500); return; }
     clearTimeout(courseDelTimer); courseDelArmed = false; toggleCourseMenu(false); deleteCurrentCourse();
   }
 });
+function openDonate() { const d = $('#donateDlg'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+$('#donateClose').addEventListener('click', () => $('#donateDlg').close());
+$('#donateDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('#donateCopy').addEventListener('click', async e => {
+  const b = e.currentTarget, old = b.textContent;
+  try { await navigator.clipboard.writeText('123 133 49 37'); b.textContent = 'Kopierat'; } catch (err) { b.textContent = '123 133 49 37'; }
+  setTimeout(() => { b.textContent = old; }, 2000);
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-act="donate"]'); if (b) openDonate(); });
 $('#courseMenu').addEventListener('change', e => { if (e.target.id === 'courseImport') { const f = e.target.files && e.target.files[0]; e.target.value = ''; toggleCourseMenu(false); handleImportFile(f); } });
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 $('#pngBtn').addEventListener('click', async () => {
