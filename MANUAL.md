@@ -1,0 +1,136 @@
+# Basket Weaver manual
+
+Basket Weaver makes disc golf hole maps, tee signs and a course map. It is one file that runs in your browser and works offline.
+
+## Quick start (10 minutes)
+
+1. **Open the app.** Download `index.html` from the `docs` folder and double-click it, or open the published page.
+2. **Name your course.** Click the course name in the top bar and type it.
+3. **Add a course image (optional but recommended).** Open the **Course** tab, then **Add image** in the panel on the right. Use a screenshot or aerial photo of the whole course. Pick **Set scale** in the panel, click two points a known distance apart (for example a tee and a basket), type the distance and click **Apply scale**.
+4. **Add a hole.** Click **Add hole**. A tee and a basket appear. Drag them into place, or draw over the image.
+5. **Draw the hole.** On the **Map** tab pick the **Flight path** tool and click from the tee to the basket. Double-click to finish. Add OB lines, mandos, trees and so on from the toolbar.
+6. **Fill in the details.** In the panel on the right set the hole number, par and notes. The distance comes from the flight path unless you type one.
+7. **Make the sign.** Open the **Sign** tab. The map turns so the tee is at the bottom and the basket at the top. Pick a look in **Template editor**, add your logo and title, then **Save sign as PNG**.
+8. **Back up.** Open **Files → Export this course** and keep the file somewhere safe. Your work is also saved in the browser, but a backup file is the only copy that survives clearing browser data.
+
+## How it fits together
+
+The app has three views, chosen with the buttons at the top.
+
+| View | What it is for |
+| --- | --- |
+| **Map** | Draw one hole: tee, basket, flight path, OB, mandos, trees and so on. |
+| **Course** | The whole course on one image: where each hole is, plus toilets, parking and other facilities. |
+| **Sign** | Turn the current hole into a printable tee sign and design the sign template. |
+
+Typical workflow for a new course:
+
+1. Course tab: add the course image and set its scale.
+2. Map tab: add every hole and draw it. Holes show the course image behind them.
+3. Course tab: use **Move holes** if holes are not where they belong on the image, then add facilities.
+4. Sign tab: choose a template, add your logo and sponsors, then export the signs.
+5. Files: export the course as a backup.
+
+## The Map tab
+
+Click **Add hole** for a new hole. Click a hole number in the list to open it.
+
+### Tools
+
+Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to Select. Keyboard shortcuts are in brackets.
+
+| Tool | Use it for |
+| --- | --- |
+| Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Double-click a white dot to remove it. |
+| Tee pad (T) | A tee. Set its direction, color and label in the panel. |
+| Basket (B) | A basket with a 10 m circle. A second circle is optional. |
+| Flight path (F) | The line from tee to basket. Points snap to the tee and basket. Shows length and an optional fairway corridor. |
+| Mando (M) | A mandatory marker. Point its arrow the way the disc must pass. |
+| Drop zone (D) | A drop zone marker. |
+| Direction arrow (A) | For example the way to the next tee. |
+| Tree (R) | Click to drop many trees. Esc when done. |
+| OB line (O) | Out of bounds, with tick marks. Double-click to finish. |
+| Path or road (P) | A path drawn under everything else. |
+| Hazard area (H) | An area such as water. Click the first point or press Finish to close it. |
+| Text note (N) | A label you type in the panel. |
+
+Pan by dragging empty ground (or Space and drag). Zoom with the scroll wheel or by pinching. The buttons on the right zoom and fit the hole to the screen. **Delete** removes the selected item.
+
+### Hole details
+
+In the panel: hole number (short text such as `5b` works), par, name, distance and notes. Leave distance blank to use the length of the main flight path. Alternate lines (dashed) are not counted.
+
+### Aerial image
+
+Each hole shows the course image if there is one. In the **Aerial image** card you can:
+
+- **Use own image** to give this hole its own screenshot, then **Move image**, **Set scale** and set the opacity.
+- **No image** to show nothing behind this hole.
+- **Use course image** to go back to the course image.
+
+### Flight path from a phone (GPS)
+
+1. Open `tracker.html` on your phone (it is published next to the app).
+2. Stand on the tee, tap **Start at tee**, walk to the basket and tap **Stop at basket and save**. Keep the screen on while you walk.
+3. Move the saved `.gpx` file to your computer.
+4. In the app, open the hole, click **Add GPS trail** in the **Flight path from GPS** card and pick the file. The trail is fitted from the hole’s tee to its basket and becomes an editable flight path.
+
+The tracker needs location permission and a secure (https) page. One trail per file.
+
+## The Course tab
+
+Shows every hole over the course image.
+
+- **Course image** card: add, replace, move and set the scale of the image. Every hole uses it as its background unless it has its own.
+- **Move holes** tool (G): drag a hole to place it on the image. This only moves the hole on the course map.
+- **Facilities**: toilet, trash bin, parking, information, bench, shelter, drinking water, first aid, start area, entrance and practice basket. Pick one in the toolbar and click the map. Set size, color and a label in the panel. You can also draw trees, paths and roads, hazard areas and text notes on the course map.
+- **Show from the holes**: choose what to show from the holes: hole numbers, tees, baskets, basket circles, flight paths and their lengths, fairway corridors, and other element types.
+- **Save course map as PNG** in the top bar exports the course map.
+
+Tip: set the scale of the course image first. New holes are placed in the middle of the image, and holes you drew before the course image existed start at one spot, so use Move holes once to place them.
+
+## The Sign tab
+
+Each sign shows the hole map, hole number, par, length and notes.
+
+### This hole
+
+- **Extra rotation, Zoom, Shift** fine-tune how the map sits in the frame. **Reset view** undoes this.
+- Par, distance and the sign text (rules and notes) can be edited here too.
+- **Sponsor logo**: starts from the template. Show or hide it for this hole, give this hole its own logo, choose card or no card, and set the height.
+- **Save sign as PNG** saves this hole. **Save all signs as PDF** makes one A4 page per hole.
+
+### Template editor
+
+The template decides how every sign looks.
+
+- **Templates**: pick one of ten starting styles (including a pirate treasure map), then save your own design under a name. You can export and import templates as files.
+- **Content**: title, footer text, logo and the default sponsor logo.
+- **Layout**: info rail or classic column, which side the info sits on, header size, frame thickness, corner rounding, typeface, number size, title size, par and length labels, sign text size.
+- **Colors and map**: fairway opacity, flight path style and arrows, aerial image on the sign, label size, map rotation (auto or north up), paper effect (the old treasure map look) and compass.
+
+The title, logo, footer and sponsor settings belong to the course. Look settings belong to the template and can be shared between courses.
+
+## Courses, files and backups
+
+The **Files** menu lists your courses and lets you:
+
+- **New course**, or switch to another course.
+- **Export this course**: one file with all holes, images, template and sponsor logos.
+- **Import course**: opens an exported file as a new course.
+- **Delete this course** (click twice to confirm).
+
+Everything is stored in the browser on this computer. Clearing browser data erases it, so export now and then. Images are stored as well, so a course with many large images can fill the browser’s storage. If that happens, export the course and delete courses you no longer need.
+
+## Other things
+
+- **m / ft** in the top bar switches units.
+- **Undo and redo** are in the top bar (Ctrl+Z, Ctrl+Shift+Z). Each hole has its own history, and the Course tab has one too. Moving a hole with Move holes cannot be undone.
+- The heart button in the top bar opens a small page for supporting the club with Swish.
+
+## Troubleshooting
+
+- **My transparent logo shows a checkerboard.** The file itself contains the checkerboard as pixels (common with images saved from the web or screenshots). Export it again from the original with real transparency.
+- **The sign preview looks different from the PNG.** They are drawn from the same data. Reload the page and try again, and tell us if it still differs.
+- **My work is gone.** The browser data was probably cleared. Import your last exported file from **Files → Import course**.
+- **Storage is full.** Export the course, then delete courses or images you do not need.
