@@ -152,6 +152,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .menu-item b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu-item span{font-size:.78rem;opacity:.75;white-space:nowrap}
 .menu-item.danger{color:var(--danger)}
+.meter{padding:.4rem .6rem .5rem;font-size:.82rem}
+.meter-top{display:flex;justify-content:space-between;gap:.6rem}
+.meter-top span{color:var(--muted)}
+.meter-bar{height:6px;margin-top:.35rem;border-radius:3px;background:var(--line);overflow:hidden}
+.meter-bar i{display:block;height:100%;background:var(--spruce-2)}
+.meter-bar.warn i{background:var(--danger)}
+.meter p{margin:.4rem 0 0;color:var(--danger)}
 .tabs{display:flex;width:100%;flex:none}
 .tabs button{flex:1;padding:.5rem .4rem;font-size:.88rem}
 .tpllist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.45rem}
@@ -761,7 +768,7 @@ function switchCourse(id, skipSave) {
   COURSES.active = id; saveIndex();
   S.logoData = null; S.sponsorData = null; S.localBg = {}; S.holeSponsor = {}; S.hist = {}; S.selId = null; S.draft = null; S.calib = []; S.holes = [];
   if (S.tool === 'bg' || S.tool === 'calib') S.tool = 'select';
-  loadLocal(); loadTemplateLocal();
+  loadLocal(); loadTemplateLocal(); pruneStorage();
   renderAll(true); fitView(); updateUndoBtns();
 }
 function createCourse(name) {
@@ -781,11 +788,53 @@ function deleteCurrentCourse() {
   else switchCourse(COURSES.list[0].id, true);
   setStatus('Course deleted');
 }
+/* ---------- how full the browser storage is ---------- */
+const STORE_LIMIT = 5000000; // browsers allow about 5 million characters per site
+function storageChars() {
+  try { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; } catch (e) { return null; }
+}
+function courseChars(id) {
+  let n = 0; const add = k => { try { const v = localStorage.getItem(k); if (v) n += k.length + v.length; } catch (e) { } };
+  add(cKey(id)); add('holemapper:logo:' + id); add('holemapper:sponsor:' + id); add('holemapper:cbg:' + id);
+  const rec = readCourse(id);
+  for (const h of (rec && Array.isArray(rec.holes) ? rec.holes : [])) if (h && typeof h.id === 'string') { add('holemapper:bg:' + h.id); add('holemapper:hsp:' + h.id); }
+  return n;
+}
+const mbText = n => (n / 1e6).toFixed(n < 1e5 ? 2 : 1) + ' MB';
+function storageMeterHTML() {
+  const used = storageChars(); if (used == null) return '';
+  const pct = Math.min(100, Math.round(used / STORE_LIMIT * 100)), warn = pct >= 80;
+  return `<div class="meter" role="group" aria-label="Browser storage"><div class="meter-top"><span>Storage</span><b>${mbText(used)} of about 5 MB</b></div><div class="meter-bar ${warn ? 'warn' : ''}"><i style="width:${pct}%"></i></div>${warn ? '<p>Nearly full. Export the courses you want to keep, then delete courses or images you don’t need.</p>' : ''}</div>`;
+}
+/* Images nothing refers to any more (removed images, deleted holes) are deleted. Runs at start and when a course is opened,
+   when there is nothing left to undo. If any course record can't be read, nothing is deleted. */
+function pruneStorage() {
+  if (Store.db) return 0;
+  try {
+    const keep = new Set();
+    for (const c of COURSES.list) {
+      const rec = c.id === COURSES.active ? { course: S.course, holes: S.holes, template: T } : readCourse(c.id);
+      if (!rec || typeof rec !== 'object') return 0;
+      for (const h of (Array.isArray(rec.holes) ? rec.holes : [])) {
+        if (!h || typeof h.id !== 'string') continue;
+        if (h.bg && h.bg.local) keep.add('holemapper:bg:' + h.id);
+        if (h.sponsor && h.sponsor.local) keep.add('holemapper:hsp:' + h.id);
+      }
+      if (rec.course && rec.course.cmap && rec.course.cmap.bg && rec.course.cmap.bg.local) keep.add('holemapper:cbg:' + c.id);
+      if (rec.template && rec.template.logoLocal) keep.add('holemapper:logo:' + c.id);
+      if (rec.template && rec.template.sponsorLocal) keep.add('holemapper:sponsor:' + c.id);
+    }
+    const drop = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^holemapper:(bg|hsp|cbg|logo|sponsor):./.test(k) && !keep.has(k)) drop.push(k); }
+    for (const k of drop) localStorage.removeItem(k);
+    return drop.length;
+  } catch (e) { return 0; }
+}
 let courseDelArmed = false, courseDelTimer = 0;
 function renderCourseMenu() {
   const m = $('#courseMenu');
-  m.innerHTML = `<div class="menu-list">${COURSES.list.map(c => `<button type="button" class="menu-item ${c.id === COURSES.active ? 'on' : ''}" data-course="${esc(c.id)}" role="menuitemradio" aria-checked="${c.id === COURSES.active}"><b>${esc(c.name)}</b><span>${c.holes} hole${c.holes === 1 ? '' : 's'}</span></button>`).join('')}</div>
-    <hr><button type="button" class="menu-item" data-cact="new" role="menuitem">New course</button>
+  m.innerHTML = `<div class="menu-list">${COURSES.list.map(c => `<button type="button" class="menu-item ${c.id === COURSES.active ? 'on' : ''}" data-course="${esc(c.id)}" role="menuitemradio" aria-checked="${c.id === COURSES.active}"><b>${esc(c.name)}</b><span>${c.holes} hole${c.holes === 1 ? '' : 's'}, ${mbText(courseChars(c.id))}</span></button>`).join('')}</div>
+    <hr>${storageMeterHTML()}<hr><button type="button" class="menu-item" data-cact="new" role="menuitem">New course</button>
     <label class="menu-item" role="menuitem">Import course<input type="file" accept=".json,application/json" class="vh" id="courseImport"></label>
     <button type="button" class="menu-item" data-cact="export" role="menuitem">Export this course</button>
     <button type="button" class="menu-item" data-cact="donate" role="menuitem">Stötta oss</button>
@@ -2557,6 +2606,7 @@ initCourses();
 loadLocal();
 loadTemplateLocal();
 loadLibLocal();
+pruneStorage();
 window.addEventListener('load', () => { if (S.mode === 'sign') renderSide(); });
 try { const lp = JSON.parse(localStorage.getItem(LAST_KEY) || '{}'); if (lp && typeof lp === 'object') for (const [t, o] of Object.entries(lp)) if (Types[t] && o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && isFinite(v)) (lastProps[t] || (lastProps[t] = {}))[k] = v; } catch (e) { }
 renderAll(true);

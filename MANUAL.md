@@ -120,7 +120,9 @@ The **Files** menu lists your courses and lets you:
 - **Import course**: opens an exported file as a new course.
 - **Delete this course** (click twice to confirm).
 
-Everything is stored in the browser on this computer. Clearing browser data erases it, so export now and then. Images are stored as well, so a course with many large images can fill the browser’s storage. If that happens, export the course and delete courses you no longer need.
+Everything is stored in the browser on this computer. Clearing browser data erases it, so export now and then.
+
+The browser allows about 5 MB per site, shared by all your courses. The **Files** menu shows how full it is, with a size next to each course. Images take almost all of the space (roughly 0.4–1.2 MB each), so a course with one course image costs about one image, while every hole with its own image adds another. When the bar turns red, export the courses you want to keep and delete courses or images you don’t need. Images that nothing uses any more, such as removed images or deleted holes, are cleaned up automatically the next time you open the app or a course.
 
 ## Other things
 
@@ -133,4 +135,4 @@ Everything is stored in the browser on this computer. Clearing browser data eras
 - **My transparent logo shows a checkerboard.** The file itself contains the checkerboard as pixels (common with images saved from the web or screenshots). Export it again from the original with real transparency.
 - **The sign preview looks different from the PNG.** They are drawn from the same data. Reload the page and try again, and tell us if it still differs.
 - **My work is gone.** The browser data was probably cleared. Import your last exported file from **Files → Import course**.
-- **Storage is full.** Export the course, then delete courses or images you do not need.
+- **Storage is full.** Check the meter in the **Files** menu. Export the course, then delete courses or images you do not need.
