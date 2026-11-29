@@ -1168,7 +1168,7 @@ function switchCourse(id, skipSave) {
   if (!COURSES.list.some(c => c.id === id)) return;
   if (!skipSave) Store.local();
   COURSES.active = id; saveIndex();
-  S.logoData = null; S.sponsorData = null; S.localBg = {}; S.hist = {}; S.selId = null; S.draft = null; S.calib = []; S.holes = [];
+  S.logoData = null; S.sponsorData = null; S.localBg = {}; S.holeSponsor = {}; S.hist = {}; S.selId = null; S.draft = null; S.calib = []; S.holes = [];
   if (S.tool === 'bg' || S.tool === 'calib') S.tool = 'select';
   loadLocal(); loadTemplateLocal();
   renderAll(true); fitView(); updateUndoBtns();
@@ -1184,7 +1184,7 @@ function createCourse(name) {
 }
 function deleteCurrentCourse() {
   const id = COURSES.active;
-  try { for (const h of S.holes) localStorage.removeItem('holemapper:bg:' + h.id); localStorage.removeItem(cKey(id)); localStorage.removeItem('holemapper:logo:' + id); localStorage.removeItem('holemapper:sponsor:' + id); localStorage.removeItem('holemapper:cbg:' + id); } catch (e) { }
+  try { for (const h of S.holes) { localStorage.removeItem('holemapper:bg:' + h.id); localStorage.removeItem('holemapper:hsp:' + h.id); } localStorage.removeItem(cKey(id)); localStorage.removeItem('holemapper:logo:' + id); localStorage.removeItem('holemapper:sponsor:' + id); localStorage.removeItem('holemapper:cbg:' + id); } catch (e) { }
   COURSES.list = COURSES.list.filter(c => c.id !== id);
   if (!COURSES.list.length) { COURSES.active = null; S.course = { name: 'My course', units: S.course.units }; S.holes = []; createCourse('My course'); }
   else switchCourse(COURSES.list[0].id, true);
@@ -1210,7 +1210,7 @@ const S = {
   holes: [], curId: null, selId: null,
   tool: 'select', draft: null, hover: null, calib: [],
   view: { tx: 0, ty: 0, s: 5 },
-  readOnly: false, source: 'local', localBg: {}, hist: {}, mode: 'map', logoData: null,
+  readOnly: false, source: 'local', localBg: {}, holeSponsor: {}, hist: {}, mode: 'map', logoData: null,
 };
 const CM_ID = '__course';
 /* The course map is edited like a hole: cm() is a hole-shaped object (elements, bg) saved inside the course record. */
@@ -1247,13 +1247,20 @@ function sanitizeHole(o) {
     id: o.id.slice(0, 64), number: holeNum(o.number), par: clamp(Math.round(num(o.par, 3)), 2, 9),
     name: String(o.name || '').slice(0, 80), notes: String(o.notes || '').slice(0, 2000),
     distOverride: (o.distOverride === null || o.distOverride === '' || !isFinite(+o.distOverride)) ? null : Math.max(0, +o.distOverride),
-    elements: [], bg: null, noBg: o.noBg === true, cpos: (o.cpos && isFinite(+o.cpos.x) && isFinite(+o.cpos.y)) ? { x: +o.cpos.x, y: +o.cpos.y } : null, updatedAt: num(o.updatedAt, 0),
+    elements: [], bg: null, sponsor: sanitizeHoleSponsor(o.sponsor), noBg: o.noBg === true, cpos: (o.cpos && isFinite(+o.cpos.x) && isFinite(+o.cpos.y)) ? { x: +o.cpos.x, y: +o.cpos.y } : null, updatedAt: num(o.updatedAt, 0),
     sign: { rot: clamp(num(o.sign && o.sign.rot, 0), -180, 180), zoom: clamp(num(o.sign && o.sign.zoom, 1), .3, 4), dx: clamp(num(o.sign && o.sign.dx, 0), -1, 1), dy: clamp(num(o.sign && o.sign.dy, 0), -1, 1) },
   };
   if (Array.isArray(o.elements)) for (const e of o.elements.slice(0, 2000)) { const s = sanitizeEl(e); if (s) h.elements.push(s); }
   h.bg = sanitizeBg(o.bg);
   return h;
 }
+/* Per-hole sponsor settings. null means "use the template". */
+function sanitizeHoleSponsor(o) {
+  if (!o || typeof o !== 'object') return null;
+  const g = { show: typeof o.show === 'boolean' ? o.show : null, card: typeof o.card === 'boolean' ? o.card : null, h: (o.h != null && isFinite(+o.h)) ? clamp(+o.h, 80, 320) : null, assetId: /^[0-9a-f]{32}$/.test(o.assetId || '') ? o.assetId : null, local: !!o.local };
+  return (g.show == null && g.card == null && g.h == null && !g.assetId && !g.local) ? null : g;
+}
+function dropHoleSponsorImg(h) { if (h.sponsor && h.sponsor.local) { h.sponsor.local = false; h.sponsor = sanitizeHoleSponsor(h.sponsor); } }
 function sanitizeBg(b) {
   if (!b || typeof b !== 'object') return null;
   const g = { x: num(b.x, 0), y: num(b.y, 0), w: Math.max(1, num(b.w, 150)), aspect: Math.max(.05, num(b.aspect, 1)), opacity: clamp(num(b.opacity, .85), 0, 1), assetId: /^[0-9a-f]{32}$/.test(b.assetId || '') ? b.assetId : null, local: !!b.local };
@@ -1399,6 +1406,22 @@ function sponsorSrc() {
   }
   return null;
 }
+function holeSponsorSrc(h) {
+  const o = h && h.sponsor; if (!o) return null;
+  if (o.assetId) return '/_blob/' + o.assetId;
+  if (o.local) {
+    if (!(h.id in S.holeSponsor)) { try { S.holeSponsor[h.id] = localStorage.getItem('holemapper:hsp:' + h.id) || ''; } catch (e) { S.holeSponsor[h.id] = ''; } }
+    const d = S.holeSponsor[h.id];
+    return d && d.startsWith('data:image/') ? d : null;
+  }
+  return null;
+}
+/* What a sign shows for the sponsor: the hole's own settings, else the template's. null when it is off. */
+function sponsorFor(h) {
+  const o = (h && h.sponsor) || {}, src = holeSponsorSrc(h) || sponsorSrc();
+  const show = o.show == null ? T.showSponsor : o.show;
+  return (show && src) ? { src, card: o.card == null ? T.sponsorCard : o.card, h: o.h == null ? T.sponsorH : o.h } : null;
+}
 function logoSrc() {
   if (T.logoAssetId) return '/_blob/' + T.logoAssetId;
   if (T.logoLocal) {
@@ -1414,14 +1437,14 @@ function themeOf() {
 
 const SW = 924, SH = 1307;
 /* Where everything sits on the sign, from the template layout. */
-function signLayout(sponsorOn) {
+function signLayout(sponsorOn, sponsorH = T.sponsorH) {
   const L = T.layout, M = 52, G = 30, bottom = SH - 49, top = L.showHeader ? L.headerH : M;
   const colW = L.colW, mapW = SW - 2 * M - G - colW;
   const colX = L.mapSide === 'right' ? M : M + mapW + G, mapX = L.mapSide === 'right' ? M + colW + G : M;
   let mapBottom = T.footer ? bottom - 100 : bottom, colBottom = bottom, sponsor = null;
   if (sponsorOn) {
     // The sponsor takes the bottom-right corner; whatever sits there gets shorter.
-    sponsor = { x: SW - M - colW, y: bottom - T.sponsorH, w: colW, h: T.sponsorH };
+    sponsor = { x: SW - M - colW, y: bottom - sponsorH, w: colW, h: sponsorH };
     if (L.mapSide === 'left') colBottom = sponsor.y - 18; else mapBottom = Math.min(mapBottom, sponsor.y - 18);
   }
   return { top, bottom, colBottom, colX, colW, sponsor, map: { x: mapX, y: top, w: mapW, h: mapBottom - top }, footerX: mapX + 4, footerY: bottom - 46 };
@@ -1464,7 +1487,7 @@ function wrapText(text, font, maxW) {
 }
 const fitSize = (text, font, maxW, maxSize) => { mctx.font = `700 100px ${font}`; return Math.min(maxSize, 100 * maxW / (mctx.measureText(String(text)).width || 1)); };
 function signSVG(h, o = {}) {
-  const c = T.colors, L = T.layout, G = signLayout(!!(T.showSponsor && o.sponsor)), B = G.map, tf = signTransform(h, B), k = T.labelScale / tf.s, pfx = o.pfx || 's';
+  const c = T.colors, L = T.layout, G = signLayout(!!o.sponsor, o.sponsor && o.sponsor.h), B = G.map, tf = signTransform(h, B), k = T.labelScale / tf.s, pfx = o.pfx || 's';
   const F = FONTS[L.font][1], FS = FONTS[L.font][2] || 'normal', Fa = esc(F), R = L.radius, fw = L.frameW, ctx = { k, hole: h, theme: themeOf(), export: true, pfx };
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}"${o.w ? ` width="${o.w}" height="${o.h}"` : ''} role="img" aria-label="Sign for hole ${esc(h.number)}">`;
   s += `<defs>${defsHTML(k, pfx)}${T.effect === 'treasure' ? agedDefs(pfx) : ''}<clipPath id="${pfx}clip"><rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="${R}"/></clipPath></defs>`;
@@ -1528,12 +1551,14 @@ function signSVG(h, o = {}) {
   if (T.showCompass) s += compassRose(B.x + (T.layout.mapSide === 'right' ? B.w - 72 : 72), B.y + B.h - 78, 46, tf.theta, c);
   s += `</g>`;
   if (T.footer) s += `<text x="${G.footerX}" y="${G.footerY}" font-size="26" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle">${esc(T.footer)}</text>`;
+  let spSvg = '';
   if (G.sponsor) {
-    const sp = G.sponsor, pad = T.sponsorCard ? 14 : 0;
-    if (T.sponsorCard) s += `<rect x="${f3(sp.x)}" y="${f3(sp.y)}" width="${f3(sp.w)}" height="${f3(sp.h)}" rx="${Math.max(0, R - 4)}" fill="#ffffff"/>`;
-    s += `<image href="${esc(o.sponsor)}" x="${f3(sp.x + pad)}" y="${f3(sp.y + pad)}" width="${f3(sp.w - 2 * pad)}" height="${f3(sp.h - 2 * pad)}" preserveAspectRatio="${T.sponsorCard ? 'xMidYMid' : 'xMaxYMax'} meet"/>`;
+    const sp = G.sponsor, card = o.sponsor.card, pad = card ? 14 : 0;
+    if (card) spSvg += `<rect x="${f3(sp.x)}" y="${f3(sp.y)}" width="${f3(sp.w)}" height="${f3(sp.h)}" rx="${Math.max(0, R - 4)}" fill="#ffffff"/>`;
+    spSvg += `<image href="${esc(o.sponsor.src)}" x="${f3(sp.x + pad)}" y="${f3(sp.y + pad)}" width="${f3(sp.w - 2 * pad)}" height="${f3(sp.h - 2 * pad)}" preserveAspectRatio="${card ? 'xMidYMid' : 'xMaxYMax'} meet"/>`;
   }
-  if (aged) s += `<rect width="${SW}" height="${SH}" filter="url(#${pfx}stain)"/><rect width="${SW}" height="${SH}" filter="url(#${pfx}grain)"/><rect width="${SW}" height="${SH}" fill="url(#${pfx}vig)"/>` + agedWear(pfx) + '</g>';
+  if (!aged) s += spSvg;
+  if (aged) s += `<rect width="${SW}" height="${SH}" filter="url(#${pfx}stain)"/><rect width="${SW}" height="${SH}" filter="url(#${pfx}grain)"/><rect width="${SW}" height="${SH}" fill="url(#${pfx}vig)"/>` + agedWear(pfx) + spSvg + '</g>';
   return s + '</svg>';
 }
 /* Old treasure-map paper. The whole sign becomes one torn sheet: ragged edges, notches and cracks in the sides,
@@ -1622,7 +1647,7 @@ function renderSign() {
   signRaf = requestAnimationFrame(() => {
     signRaf = 0;
     const v = $('#signView'), h = curHole();
-    v.innerHTML = h ? signSVG(h, { logo: logoSrc(), sponsor: sponsorSrc(), aerial: effSrc(h), pfx: 'sv' }) : '<p class="empty">Add a hole to make a sign.</p>';
+    v.innerHTML = h ? signSVG(h, { logo: logoSrc(), sponsor: sponsorFor(h), aerial: effSrc(h), pfx: 'sv' }) : '<p class="empty">Add a hole to make a sign.</p>';
   });
 }
 function setMode(m) {
@@ -1636,6 +1661,20 @@ function setMode(m) {
   $('#signView').hidden = S.mode !== 'sign';
   renderAll(true);
   if (S.mode !== 'sign') requestAnimationFrame(fitView);
+}
+function sponsorCardHTML(h, ro, dis) {
+  const o = h.sponsor || {}, own = !!(o.assetId || o.local), eff = sponsorFor(h), tri = v => v == null ? 'default' : v ? 'on' : 'off';
+  const sel = (key, label, opts, v) => `<label class="fld"><span>${label}</span><select data-hs="${key}" ${dis}>${opts.map(([val, l]) => `<option value="${val}" ${val === tri(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  let html = `<section class="card"><h2>Sponsor logo</h2><p class="meta">Starts from the template. Change it for this hole only if this hole has its own sponsor.</p>`;
+  html += sel('show', 'On this sign', [['default', 'Template setting (' + (T.showSponsor ? 'shown' : 'hidden') + ')'], ['on', 'Show'], ['off', 'Hide']], o.show);
+  if (!ro) html += `<div class="fld"><span>Logo</span><div class="btnrow"><label class="btn small">${own ? 'Replace logo for this hole' : 'Own logo for this hole'}<input type="file" accept="image/*" class="vh" data-act="hsponsorfile"></label>${own ? '<button class="btn small" data-act="hsponsorremove">Use template logo</button>' : ''}</div></div>`;
+  html += `<p class="meta">${own ? 'This hole uses its own logo.' : (sponsorSrc() ? 'This hole uses the template logo.' : 'No logo yet. Add one here or in the Template editor.')}</p>`;
+  if (eff) {
+    html += sel('card', 'White card behind the logo', [['default', 'Template setting (' + (T.sponsorCard ? 'card' : 'no card') + ')'], ['on', 'Card'], ['off', 'No card']], o.card);
+    html += `<label class="fld"><span>Sponsor area height <output>${Math.round(eff.h)}</output></span><input type="range" data-hs="h" min="80" max="320" step="2" value="${eff.h}" ${dis}></label>`;
+    if (o.h != null && !ro) html += `<div class="btnrow"><button class="btn small" data-act="hsponsorheight">Use template height</button></div>`;
+  }
+  return html + '</section>';
 }
 function renderSignSide() {
   const side = $('#side'), h = curHole(), ro = S.readOnly, dis = ro ? 'disabled' : '', tab = S.signTab || 'hole';
@@ -1655,6 +1694,7 @@ function renderSignSide() {
       <label class="fld"><span>Sign text (rules and notes)</span><textarea rows="5" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
       <div class="btnrow">${canSave() ? '<button class="btn primary" data-act="signpng">Save sign as PNG</button>' : ''}${canSave() && window.jspdf ? '<button class="btn" data-act="signpdf">Save all signs as PDF</button>' : ''}</div>
     </section>
+    ${sponsorCardHTML(h, ro, dis)}
     <section class="card quiet"><p>Change how every sign looks in the Template editor tab. Add drop zones, direction arrows, paths and OB tick marks in map view.</p></section>`;
     side.innerHTML = html; return;
   }
@@ -1673,7 +1713,7 @@ function renderSignSide() {
     ${ro ? '' : `<div class="fld"><span>Logo</span><div class="btnrow"><label class="btn small">${logoSrc() ? 'Replace logo' : 'Add logo'}<input type="file" accept="image/*" class="vh" data-act="logofile"></label>${logoSrc() ? '<button class="btn small danger" data-act="logoremove">Remove</button>' : ''}</div></div>`}
     <label class="fld"><span>Footer text</span><input type="text" maxlength="120" data-tp="footer" value="${esc(T.footer)}" placeholder="Club website or sponsor" ${dis}></label>
     <div class="fld"><span>Sponsor logo</span>${ro ? '' : `<div class="btnrow"><label class="btn small">${sponsorSrc() ? 'Replace sponsor logo' : 'Add sponsor logo'}<input type="file" accept="image/*" class="vh" data-act="sponsorfile"></label>${sponsorSrc() ? '<button class="btn small danger" data-act="sponsorremove">Remove</button>' : ''}</div>`}</div>
-    ${sponsorSrc() ? `${tchk('showSponsor', 'Show sponsor logo in the bottom-right corner')}${T.showSponsor ? rng('data-tp="sponsorH"', 'Sponsor area height', 80, 320, 2, T.sponsorH, TP_FMT.sponsorH) + tchk('sponsorCard', 'White card behind the sponsor logo') : ''}` : ''}
+    ${sponsorSrc() ? `${tchk('showSponsor', 'Show the sponsor logo on every sign (each hole can change this)')}${T.showSponsor ? rng('data-tp="sponsorH"', 'Sponsor area height (default)', 80, 320, 2, T.sponsorH, TP_FMT.sponsorH) + tchk('sponsorCard', 'White card behind the sponsor logo (default)') : ''}` : ''}
   </section>`;
   html += `<section class="card"><h2>Layout</h2>
     ${sel('data-tl="style"', 'Info layout', [['rail', 'Info rail: number badge, tiles and notes'], ['column', 'Classic column']], L.style)}
@@ -1706,6 +1746,18 @@ function renderSignSide() {
   side.innerHTML = html;
 }
 function onSignInput(t, h) {
+  if (t.dataset.hs) {
+    histFromFocus();
+    const k = t.dataset.hs, sp = h.sponsor || (h.sponsor = { show: null, card: null, h: null, assetId: null, local: false });
+    const tri = t.value === 'on' ? true : t.value === 'off' ? false : null;
+    if (k === 'show') sp.show = tri;
+    else if (k === 'card') sp.card = tri;
+    else if (k === 'h') { const v = parseFloat(t.value); if (!isFinite(v)) return true; sp.h = clamp(v, 80, 320); const out = t.parentElement.querySelector('output'); if (out) out.textContent = Math.round(sp.h); }
+    h.sponsor = sanitizeHoleSponsor(sp);
+    persist(h); renderSign();
+    if (k !== 'h') renderSide(true);
+    return true;
+  }
   if (t.dataset.tplname) { const it = libItem(t.dataset.tplname); if (it) { it.name = t.value.slice(0, 60) || 'Template'; Store.saveLib(); updateTplStatus(); } return true; }
   if (t.dataset.tl) {
     const key = t.dataset.tl;
@@ -1751,7 +1803,7 @@ async function toDataURL(src, type) {
 }
 async function signCanvas(h, scale) {
   const logo = await toDataURL(logoSrc(), 'image/png').catch(() => null);
-  const sponsor = T.showSponsor ? await toDataURL(sponsorSrc(), 'image/png').catch(() => null) : null;
+  const sp = sponsorFor(h), spSrc = sp ? await toDataURL(sp.src, 'image/png').catch(() => null) : null, sponsor = spSrc ? { ...sp, src: spSrc } : null;
   const aerial = T.showAerial ? await toDataURL(effSrc(h), 'image/jpeg').catch(() => null) : null;
   const W = Math.round(SW * scale), H = Math.round(SH * scale);
   const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(signSVG(h, { logo, sponsor, aerial, w: W, h: H, pfx: 'x' })));
@@ -1826,6 +1878,26 @@ async function importGpxFlight(file) {
   h.elements.push(el); S.selId = el.id; persist(h);
   renderSide(true); renderHolesList(); render();
   setStatus('Added a flight path with ' + pts.length + ' points.' + note);
+}
+async function addHoleSponsor(file) {
+  const h = curHole(); if (!h || S.readOnly) return;
+  let img; try { img = await readImage(file); } catch (e) { setStatus('That file isn’t an image this browser can open.'); return; }
+  const sc = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  pushHist(h);
+  const sp = h.sponsor || { show: null, card: null, h: null, assetId: null, local: false };
+  sp.show = true;
+  if (Store.assets) {
+    try {
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png')), r = await Store.assets.upload(blob);
+      if (!/^[0-9a-f]{32}$/.test(r.id)) throw new Error('bad id');
+      sp.assetId = r.id; sp.local = false; h.sponsor = sp; persist(h); renderSide(true); renderSign(); return;
+    } catch (e) { setStatus('Upload failed, so the logo is kept on this device.'); }
+  }
+  const data = cv.toDataURL('image/png'); S.holeSponsor[h.id] = data;
+  try { localStorage.setItem('holemapper:hsp:' + h.id, data); } catch (e) { setStatus('Logo is too big to keep after a reload on this device.'); }
+  sp.assetId = null; sp.local = true; h.sponsor = sp; persist(h); renderSide(true); renderSign();
 }
 async function addSponsor(file) {
   if (S.readOnly) return;
@@ -2581,11 +2653,12 @@ function onPanelInput(e) {
 }
 side.addEventListener('input', e => { if (!e.target.matches('[type=checkbox],[type=radio],select,[type=file]')) onPanelInput(e); });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="tplimport"]')) { const f = e.target.files && e.target.files[0]; if (f) importTemplate(f); e.target.value = ''; } });
+side.addEventListener('change', e => { if (e.target.matches('[data-act="hsponsorfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addHoleSponsor(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="sponsorfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addSponsor(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="logofile"]')) { const f = e.target.files && e.target.files[0]; if (f) addLogo(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="gpxfile"]')) { const f = e.target.files && e.target.files[0]; if (f) importGpxFlight(f); e.target.value = ''; } });
 side.addEventListener('change', e => {
-  if (e.target.matches('[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="gpxfile"]')) return;
+  if (e.target.matches('[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="hsponsorfile"],[data-act="gpxfile"]')) return;
   if (e.target.matches('[data-act="bgfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addBackground(f); e.target.value = ''; return; }
   if (e.target.matches('[type=checkbox],[type=radio],select')) onPanelInput(e);
 });
@@ -2607,6 +2680,8 @@ side.addEventListener('click', e => {
   else if (act === 'signpng') exportSignPNG();
   else if (act === 'signpdf') exportSignPDF();
   else if (act === 'signreset' && h) { pushHist(h); h.sign = { rot: 0, zoom: 1, dx: 0, dy: 0 }; persist(h); renderSide(true); renderSign(); }
+  else if (act === 'hsponsorremove' && h && h.sponsor) { pushHist(h); try { localStorage.removeItem('holemapper:hsp:' + h.id); } catch (e) { } delete S.holeSponsor[h.id]; h.sponsor.assetId = null; h.sponsor.local = false; h.sponsor = sanitizeHoleSponsor(h.sponsor); persist(h); renderSide(true); renderSign(); }
+  else if (act === 'hsponsorheight' && h && h.sponsor) { pushHist(h); h.sponsor.h = null; h.sponsor = sanitizeHoleSponsor(h.sponsor); persist(h); renderSide(true); renderSign(); }
   else if (act === 'sponsorremove') { T.sponsorAssetId = null; T.sponsorLocal = false; T.showSponsor = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'logoremove') { T.logoAssetId = null; T.logoLocal = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'delsel') deleteSel();
@@ -2620,6 +2695,7 @@ side.addEventListener('click', e => {
     if (!delHoleArmed) { delHoleArmed = setTimeout(() => { delHoleArmed = 0; renderSide(true); }, 3500); renderSide(true); return; }
     clearTimeout(delHoleArmed); delHoleArmed = 0;
     S.holes = S.holes.filter(x => x.id !== h.id); Store.remove(h.id);
+    try { localStorage.removeItem('holemapper:hsp:' + h.id); } catch (e) { }
     S.curId = S.holes[0] ? S.holes[0].id : null; S.selId = null; fitView(); renderAll(true);
   }
 });
@@ -2761,16 +2837,24 @@ async function saveProject() {
   if (cm().bg) { const d = await toDataURL(bgSrc(cm()), 'image/jpeg').catch(() => null); if (d) backgrounds[CM_ID] = d; }
   const logo = await toDataURL(logoSrc(), 'image/png').catch(() => null);
   const sponsor = await toDataURL(sponsorSrc(), 'image/png').catch(() => null);
-  const data = { app: 'hole-mapper-project', version: 1, savedAt: new Date().toISOString(), course: S.course, holes: S.holes, template: T, library: LIB, lastProps, logo, sponsor, backgrounds };
+  const hsponsors = {};
+  for (const h of S.holes) if (h.sponsor && (h.sponsor.local || h.sponsor.assetId)) { const d = await toDataURL(holeSponsorSrc(h), 'image/png').catch(() => null); if (d) hsponsors[h.id] = d; }
+  const data = { app: 'hole-mapper-project', version: 1, savedAt: new Date().toISOString(), course: S.course, holes: S.holes, template: T, library: LIB, lastProps, logo, sponsor, backgrounds, hsponsors };
   setStatus(prev);
   saveFile(courseSlug() + '.basketweaver.json', JSON.stringify(data));
 }
 function openProject(o, fname) {
   const bgs = (o.backgrounds && typeof o.backgrounds === 'object') ? o.backgrounds : {}, holes = [];
-  S.localBg = {};
+  S.localBg = {}; S.holeSponsor = {};
+  const hsp = (o.hsponsors && typeof o.hsponsors === 'object') ? o.hsponsors : {};
   for (const raw of (Array.isArray(o.holes) ? o.holes : [])) {
     const h = sanitizeHole(raw); if (!h) continue;
     const oldId = h.id; h.id = uid('h');
+    if (h.sponsor && (h.sponsor.local || h.sponsor.assetId)) {
+      const d = hsp[oldId];
+      if (typeof d === 'string' && d.startsWith('data:image/')) { S.holeSponsor[h.id] = d; try { localStorage.setItem('holemapper:hsp:' + h.id, d); } catch (e) { setStatus('Some sponsor logos didn’t fit in this browser’s storage.'); } h.sponsor.local = true; h.sponsor.assetId = null; }
+      else { h.sponsor.local = false; h.sponsor.assetId = null; h.sponsor = sanitizeHoleSponsor(h.sponsor); }
+    }
     if (h.bg) {
       const d = bgs[oldId];
       if (typeof d === 'string' && d.startsWith('data:image/')) { S.localBg[h.id] = d; try { localStorage.setItem('holemapper:bg:' + h.id, d); } catch (e) { setStatus('Some aerial images didn’t fit in this browser’s storage.'); } h.bg.local = true; h.bg.assetId = null; }
@@ -2815,7 +2899,7 @@ async function handleImportFile(f) {
     if (!list.length) { setStatus('No holes found in that file.'); return; }
     if (!createCourse((o.course && o.course.name) || fileName)) return;
     if (o.course && o.course.units) S.course.units = o.course.units === 'ft' ? 'ft' : 'm';
-    for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && (h.bg.local || h.bg.assetId)) h.bg = null; }
+    for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && (h.bg.local || h.bg.assetId)) h.bg = null; dropHoleSponsorImg(h); }
     S.holes = list; sortHoles(); S.curId = S.holes[0].id; S.selId = null;
     Store.local(); renderAll(true); fitView();
     setStatus(`Imported ${S.course.name}`);
@@ -2823,7 +2907,7 @@ async function handleImportFile(f) {
   }
   const list = (o && Array.isArray(o.holes) ? o.holes : []).map(sanitizeHole).filter(Boolean);
   if (!list.length) { setStatus('No holes found in that file.'); return; }
-  for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && h.bg.local) h.bg = null; S.holes.push(h); persist(h); }
+  for (const h of list) { h.id = uid('h'); h.elements.forEach(el => el.id = uid()); if (h.bg && h.bg.local) h.bg = null; dropHoleSponsorImg(h); S.holes.push(h); persist(h); }
   sortHoles(); S.curId = list[0].id; S.selId = null; renderAll(true); fitView();
   setStatus(`Imported ${list.length} hole${list.length === 1 ? '' : 's'}`);
 }
