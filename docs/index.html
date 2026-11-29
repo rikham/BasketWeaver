@@ -785,7 +785,7 @@ registerType({
     let s = `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${num(p.angle, 0)})">
       <rect x="${f3(-w / 2)}" y="${f3(-h / 2)}" width="${f3(w)}" height="${f3(h)}" rx="${f3(w * .15)}" fill="${col}" stroke="${tm ? 'rgba(0,0,0,.25)' : '#fff'}" stroke-width="${f3((tm ? 1 : 1.5) * k)}"/>
       ${tm ? '' : `<path d="M0 ${f3(-h / 2 + w * .2)} l${f3(-w * .28)} ${f3(w * .42)} h${f3(w * .56)}z" fill="#fff"/>`}</g>`;
-    if (!tm) {
+    if (!tm && !ctx.noNumber) {
       const lx = x + Math.max(w, h) / 2 + 14 * k;
       s += `<circle cx="${f3(lx)}" cy="${f3(y)}" r="${f3(10 * k)}" fill="#1d4a37" stroke="#fff" stroke-width="${f3(1.5 * k)}"/>` + txt(lx, y + .5 * k, hole ? hole.number : '', k, { size: hole && String(hole.number).length > 2 ? 8 : 12, fill: '#f2c230', weight: 700 });
     }
@@ -2041,15 +2041,6 @@ function overlayEls(h) {
     return { ...e, pts: e.pts.map(q => [q[0] + o.x, q[1] + o.y]), props: pr };
   });
 }
-function holeBadge(h, k) {
-  const o = h.cpos || { x: 0, y: 0 }, tee = h.elements.find(e => e.type === 'tee'), bk = h.elements.find(e => e.type === 'basket'), fl = h.elements.find(e => e.type === 'flight');
-  const t = tee ? tee.pts[0] : fl ? fl.pts[0] : bk ? bk.pts[0] : null; if (!t) return '';
-  const next = fl && fl.pts.length > 1 ? fl.pts[1] : bk ? bk.pts[0] : null;
-  let dx = 0, dy = 1;
-  if (next) { const l = Math.hypot(next[0] - t[0], next[1] - t[1]) || 1; dx = (t[0] - next[0]) / l; dy = (t[1] - next[1]) / l; }
-  const x = t[0] + o.x + dx * 18 * k, y = t[1] + o.y + dy * 18 * k, n = String(h.number), fs = (n.length > 2 ? 10 : 13) * k;
-  return `<g><circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(11 * k)}" fill="#1d4a37" stroke="#fff" stroke-width="${f3(1.6 * k)}"/><text x="${f3(x)}" y="${f3(y + .5 * k)}" font-size="${f3(fs)}" font-weight="700" font-family="Barlow Condensed,Arial Narrow,sans-serif" fill="#fff" text-anchor="middle" dominant-baseline="central">${esc(n)}</text></g>`;
-}
 /* Invisible grab areas, so the Move holes tool can pick a hole by its line, tee or basket. */
 function holeHit(h, k) {
   const o = h.cpos || { x: 0, y: 0 }; let out = '';
@@ -2062,8 +2053,7 @@ function holeHit(h, k) {
 function courseOverlaySVG(k, forExport) {
   const sh = cshow(), move = !forExport && S.tool === 'movehole' && !S.readOnly; let out = '';
   for (const h of S.holes) {
-    let g = elementsSVG(overlayEls(h), { k, hole: h, export: true }, null);
-    if (sh.numbers) g += holeBadge(h, k);
+    const g = elementsSVG(overlayEls(h), { k, hole: h, export: true, noNumber: !sh.numbers }, null);
     out += `<g data-holeid="${esc(h.id)}"${move ? ' style="cursor:move"' : ''}>${g}${move ? holeHit(h, k) : ''}</g>`;
   }
   return `<g${move ? '' : ' pointer-events="none"'}>${out}</g>`;
