@@ -123,7 +123,7 @@ The **Files** menu lists your courses and lets you:
 
 - **New course**, or switch to another course.
 - **Export this course**: one file with all holes, images, template and sponsor logos.
-- **Import course**: opens an exported file as a new course.
+- **Import course**: opens an exported file as a new course. The repository has an example, `Example/downlake-discgolf.basketweaver.json`, that you can import to see a finished course.
 - **Delete this course** (click twice to confirm).
 
 Everything is stored in the browser on this computer. Clearing browser data erases it, so export now and then.

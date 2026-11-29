@@ -18,6 +18,8 @@ See the [manual](MANUAL.md) for a quick start and the full workflow.
 Download [`docs/index.html`](docs/index.html) and open it in your browser. That's all.
 Your work is saved in that browser. Use **Files → Export this course** now and then as a backup.
 
+To see a finished course, import [`Example/downlake-discgolf.basketweaver.json`](Example/downlake-discgolf.basketweaver.json) with **Files → Import course**.
+
 ## Develop
 
 Edit `src/index.html`, then build the single offline file:
