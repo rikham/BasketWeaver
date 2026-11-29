@@ -778,6 +778,11 @@ function props(el) { const d = Types[el.type]; return Object.assign({}, d ? d.de
 const th = (ctx, key, val, def) => (ctx.theme && ctx.theme[key] && String(val).toLowerCase() === def) ? ctx.theme[key] : val;
 function inkOn(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#1b1b1b'; const n = parseInt(m[1], 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255 > .6 ? '#1b1b1b' : '#ffffff'; }
 
+/* Where the hole number badge sits by default, in screen pixels from the tee centre. */
+function teeNumDefault(el, k) {
+  const sz = clamp(num(props(el).size, 1), .3, 5), w = Math.max(1.5, 7 * k) * sz, h = Math.max(3, 14 * k) * sz;
+  return { x: (Math.max(w, h) / 2 + 14 * k) / k, y: 0 };
+}
 registerType({
   type: 'tee', label: 'Tee pad', key: 't', kind: 'point', angleKeys: ['angle'],
   icon: '<rect x="8.5" y="3" width="7" height="18" rx="1.5" fill="currentColor"/><path d="M12 6l-2 3h4z" fill="var(--panel)"/>',
@@ -797,8 +802,8 @@ registerType({
       <rect x="${f3(-w / 2)}" y="${f3(-h / 2)}" width="${f3(w)}" height="${f3(h)}" rx="${f3(w * .15)}" fill="${col}" stroke="${tm ? 'rgba(0,0,0,.25)' : '#fff'}" stroke-width="${f3((tm ? 1 : 1.5) * k)}"/>
       ${tm ? '' : `<path d="M0 ${f3(-h / 2 + w * .2)} l${f3(-w * .28)} ${f3(w * .42)} h${f3(w * .56)}z" fill="#fff"/>`}</g>`;
     if (!tm && !ctx.noNumber) {
-      const no = ctx.numOff || { x: num(p.numDx, 0), y: num(p.numDy, 0) };
-      const lx = x + Math.max(w, h) / 2 + 14 * k + no.x, ly = y + no.y;
+      const no = ctx.numOff ? (ctx.numOff.abs ? ctx.numOff : null) : (p.numDx !== undefined ? { x: num(p.numDx, 0), y: num(p.numDy, 0) } : null);
+      const lx = no ? x + no.x * k : x + Math.max(w, h) / 2 + 14 * k, ly = no ? y + no.y * k : y; // a moved badge sits a fixed number of screen pixels from the tee centre, so it keeps its place at every zoom
       s += `<g data-numbadge="1" style="cursor:move"${ctx.numOff ? ' pointer-events="all"' : ''}><circle cx="${f3(lx)}" cy="${f3(ly)}" r="${f3(10 * k)}" fill="#1d4a37" stroke="#fff" stroke-width="${f3(1.5 * k)}"/>` + txt(lx, ly + .5 * k, hole ? hole.number : '', k, { size: hole && String(hole.number).length > 2 ? 8 : 12, fill: '#f2c230', weight: 700 }) + '</g>';
     }
     if (p.label) s += txt(x, y + h / 2 + 12 * k, p.label, k, { size: 11 });
@@ -1364,7 +1369,7 @@ function sanitizeCmap(o) {
   if (Array.isArray(o.elements)) for (const e of o.elements.slice(0, 2000)) { const x = sanitizeEl(e); if (x) c.elements.push(x); }
   c.bg = sanitizeBg(o.bg);
   const a = o.frame;
-  if (a && [a.cx, a.cy, a.w, a.h].every(v => isFinite(+v)) && +a.w > 0 && +a.h > 0) c.frame = { cx: +a.cx, cy: +a.cy, w: clamp(+a.w, 5, 1e5), h: clamp(+a.h, 5, 1e5), rot: ((num(a.rot, 0) % 360) + 360) % 360 };
+  if (a && [a.cx, a.cy, a.w, a.h].every(v => isFinite(+v)) && +a.w > 0 && +a.h > 0) c.frame = { cx: +a.cx, cy: +a.cy, w: clamp(+a.w, 5, 1e5), h: clamp(+a.h, 5, 1e5), rot: ((num(a.rot, 0) % 360) + 360) % 360, compass: a.compass !== false, px: clamp(num(a.px, .1), 0, 1), py: clamp(num(a.py, .9), 0, 1), ps: clamp(num(a.ps, .07), .02, .3) };
   return c;
 }
 function holeDistance(h) {
@@ -2230,7 +2235,7 @@ function renderEl(el, ctx, sel) {
   const k = ctx.k; let hit = '', halo = '';
   if (!ctx.draft && !ctx.export) {
     if (def.kind === 'point') {
-      const r = def.hitRadius ? def.hitRadius(el, ctx) : 12 * k, [x, y] = el.pts[0];
+      const r = def.hitRadius ? def.hitRadius(el, ctx.hk ? { ...ctx, k: ctx.hk } : ctx) : 12 * (ctx.hk || k), [x, y] = el.pts[0];
       hit = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r)}" fill="transparent"/>`;
       if (sel) halo = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r + 4 * k)}" fill="none" stroke="#f2c230" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(3 * k)}"/>`;
     } else {
@@ -2266,11 +2271,17 @@ function holeHit(h, k) {
   }
   return out;
 }
-function courseOverlaySVG(k, forExport) {
+/* On the course map graphics (icons, numbers, line widths) are sized against the course, not the screen, so they keep their place and size
+   relative to the map at every zoom and in the exported PNG. One “pixel” is a fixed fraction of the course’s size. */
+function courseRefK() {
+  const els = cm().elements.concat(...S.holes.map(overlayEls)), b = els.length ? boundsOf(els, null) : null;
+  return b ? Math.max(.05, Math.max(b.x1 - b.x0, b.y1 - b.y0) / 700) : .15;
+}
+function courseOverlaySVG(k, forExport, hk) {
   const sh = cshow(), move = !forExport && S.tool === 'movehole' && !S.readOnly; let out = '';
   for (const h of S.holes) {
-    const g = elementsSVG(overlayEls(h), { k, hole: h, export: true, noNumber: !sh.numbers, numOff: h.cnum || { x: 0, y: 0 } }, null);
-    out += `<g data-holeid="${esc(h.id)}"${move ? ' style="cursor:move"' : ''}>${g}${move ? holeHit(h, k) : ''}</g>`;
+    const g = elementsSVG(overlayEls(h), { k, hole: h, export: true, noNumber: !sh.numbers, numOff: h.cnum ? { x: h.cnum.x, y: h.cnum.y, abs: true } : { x: 0, y: 0, abs: false } }, null);
+    out += `<g data-holeid="${esc(h.id)}"${move ? ' style="cursor:move"' : ''}>${g}${move ? holeHit(h, hk || k) : ''}</g>`;
   }
   return `<g${move ? '' : ' pointer-events="none"'}>${out}</g>`;
 }
@@ -2280,27 +2291,27 @@ const rotPt = (x, y, deg) => { const t = deg * Math.PI / 180, c = Math.cos(t), s
 function frameCorners(f) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const q = rotPt(i * f.w / 2, j * f.h / 2, -f.rot); return [f.cx + q[0], f.cy + q[1]]; }); }
 function viewFrame() {
   const W = svg.clientWidth || 800, H = svg.clientHeight || 600, a = toWorld({ x: 0, y: 0 }), b = toWorld({ x: W, y: H });
-  return { cx: f3((a[0] + b[0]) / 2), cy: f3((a[1] + b[1]) / 2), w: f3(Math.abs(b[0] - a[0]) * .8), h: f3(Math.abs(b[1] - a[1]) * .8), rot: 0 };
+  return { cx: f3((a[0] + b[0]) / 2), cy: f3((a[1] + b[1]) / 2), w: f3(Math.abs(b[0] - a[0]) * .8), h: f3(Math.abs(b[1] - a[1]) * .8), rot: 0, compass: true, px: .1, py: .9, ps: .07 };
 }
 function fitFrame(rot, portrait) {
   const b = courseBounds() || { x0: -50, y0: -50, x1: 50, y1: 50 }, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, rr = rot || 0, pts = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(q => rotPt(q[0] - cx, q[1] - cy, rr));
   const bw = Math.max(20, ...pts.map(q => Math.abs(q[0])) ) * 2 * 1.06, bh = Math.max(20, ...pts.map(q => Math.abs(q[1]))) * 2 * 1.06, ar = portrait ? 1.4142 : 1 / 1.4142;
   let w = bw, h = w * (portrait ? 1.4142 : .7071); if (h < bh) { h = bh; w = portrait ? h / 1.4142 : h / .7071; }
-  return { cx: f3(cx), cy: f3(cy), w: f3(w), h: f3(h), rot: rr };
+  return { cx: f3(cx), cy: f3(cy), w: f3(w), h: f3(h), rot: rr, compass: true, px: .1, py: .9, ps: .07 };
 }
-function compassSVG(cx, cy, r, rot, k) {
+function compassSVG(cx, cy, r, rot, k, edit) {
   const pt = (ang, rad) => { const q = rotPt(0, -rad, ang); return `${f3(cx + q[0])} ${f3(cy + q[1])}`; };
   const n = pt(rot, r), e = pt(rot + 90, r * .55), so = pt(rot + 180, r), w = pt(rot + 270, r * .55);
   const nl = rotPt(0, -r * 1.35, rot);
-  return `<g pointer-events="none"><circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r * 1.12)}" fill="rgba(255,255,255,.82)" stroke="#1d4a37" stroke-width="${f3(1.2 * k)}"/><path d="M${n}L${pt(rot + 90, r * .22)}L${so}L${pt(rot + 270, r * .22)}Z" fill="#fff" stroke="#1d4a37" stroke-width="${f3(1 * k)}" stroke-linejoin="round"/><path d="M${n}L${pt(rot + 90, r * .22)}L${f3(cx)} ${f3(cy)}L${pt(rot + 270, r * .22)}Z" fill="#c0392b"/>${txt(cx + nl[0], cy + nl[1], 'N', k, { size: Math.max(9, r / k * .42), fill: '#1d4a37', weight: 700 })}</g>`;
+  return `<g pointer-events="none"><circle ${edit ? 'data-fc="1" pointer-events="all" style="cursor:move" ' : ''}cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r * 1.12)}" fill="rgba(255,255,255,.82)" stroke="#1d4a37" stroke-width="${f3(1.2 * k)}"/><path d="M${n}L${pt(rot + 90, r * .22)}L${so}L${pt(rot + 270, r * .22)}Z" fill="#fff" stroke="#1d4a37" stroke-width="${f3(1 * k)}" stroke-linejoin="round"/><path d="M${n}L${pt(rot + 90, r * .22)}L${f3(cx)} ${f3(cy)}L${pt(rot + 270, r * .22)}Z" fill="#c0392b"/>${txt(cx + nl[0], cy + nl[1], 'N', k, { size: Math.max(9, r / k * .42), fill: '#1d4a37', weight: 700 })}</g>`;
 }
 function areaSVG(k) {
   const f = cm().frame; if (!f) return '';
   const b = boundsOf(cm().elements.concat(...S.holes.map(overlayEls)), cm().bg, true) || { x0: -100, y0: -100, x1: 100, y1: 100 };
   const m = Math.max(b.x1 - b.x0, b.y1 - b.y0, f.w, f.h) * 3, x0 = Math.min(b.x0, f.cx) - m, y0 = Math.min(b.y0, f.cy) - m, x1 = Math.max(b.x1, f.cx) + m, y1 = Math.max(b.y1, f.cy) + m;
   const c = frameCorners(f), d = 'M' + c.map(q => f3(q[0]) + ' ' + f3(q[1])).join('L') + 'Z';
-  const R = Math.min(f.w, f.h) * .07, q = rotPt(-f.w / 2 + R * 1.6, f.h / 2 - R * 1.6, -f.rot);
-  return `<g pointer-events="none"><path fill-rule="evenodd" d="M${f3(x0)} ${f3(y0)}H${f3(x1)}V${f3(y1)}H${f3(x0)}Z${d}" fill="#000" fill-opacity=".38"/><path d="${d}" fill="none" stroke="#f2c230" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(8 * k)} ${f3(5 * k)}"/><path d="M${f3(c[0][0])} ${f3(c[0][1])}L${f3(c[1][0])} ${f3(c[1][1])}" stroke="#f2c230" stroke-width="${f3(5 * k)}"/></g>` + (S.readOnly ? '' : `<g>${c.map((q, i) => `<circle data-fh="${i}" cx="${f3(q[0])}" cy="${f3(q[1])}" r="${f3(7 * k)}" fill="#fff" stroke="#f2c230" stroke-width="${f3(2 * k)}" style="cursor:nwse-resize"/>`).join('')}</g>`) + compassSVG(f.cx + q[0], f.cy + q[1], R, 0, k);
+  const R = Math.min(f.w, f.h) * f.ps, q = rotPt((f.px - .5) * f.w, (f.py - .5) * f.h, -f.rot);
+  return `<g pointer-events="none"><path fill-rule="evenodd" d="M${f3(x0)} ${f3(y0)}H${f3(x1)}V${f3(y1)}H${f3(x0)}Z${d}" fill="#000" fill-opacity=".38"/><path d="${d}" fill="none" stroke="#f2c230" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(8 * k)} ${f3(5 * k)}"/><path d="M${f3(c[0][0])} ${f3(c[0][1])}L${f3(c[1][0])} ${f3(c[1][1])}" stroke="#f2c230" stroke-width="${f3(5 * k)}"/></g>` + (S.readOnly ? '' : `<g>${c.map((q, i) => `<circle data-fh="${i}" cx="${f3(q[0])}" cy="${f3(q[1])}" r="${f3(7 * k)}" fill="#fff" stroke="#f2c230" stroke-width="${f3(2 * k)}" style="cursor:nwse-resize"/>`).join('')}</g>`) + (f.compass ? compassSVG(f.cx + q[0], f.cy + q[1], R, 0, k, !S.readOnly) + (S.readOnly ? '' : `<circle data-fcs="1" cx="${f3(f.cx + q[0] + R * 1.12)}" cy="${f3(f.cy + q[1])}" r="${f3(6 * k)}" fill="#fff" stroke="#1d4a37" stroke-width="${f3(2 * k)}" style="cursor:ew-resize"/>`) : '');
 }
 function courseBounds() {
   const c = cm(), els = c.elements.slice();
@@ -2311,7 +2322,8 @@ function courseBounds() {
 let lastBg = '';
 function draw() {
   const h = curHole(), W = svg.clientWidth, H = svg.clientHeight, { tx, ty, s } = S.view, k = 1 / s;
-  $('#defs').innerHTML = defsHTML(k);
+  const rk = h && h.id === CM_ID ? courseRefK() : k;
+  $('#defs').innerHTML = defsHTML(rk);
   $('#world').setAttribute('transform', `translate(${f3(tx)} ${f3(ty)}) scale(${s})`);
   const x0 = -tx / s, y0 = -ty / s, w = W / s, hh = H / s;
   for (const id of ['grid10', 'grid50']) { const r = $('#' + id); r.setAttribute('x', f3(x0)); r.setAttribute('y', f3(y0)); r.setAttribute('width', f3(w)); r.setAttribute('height', f3(hh)); }
@@ -2324,9 +2336,9 @@ function draw() {
     img.setAttribute('opacity', eb.opacity); img.style.display = '';
   } else img.style.display = 'none';
 
-  const ctx = { k, hole: h };
+  const ctx = h && h.id === CM_ID ? { k: rk, hk: k, hole: h } : { k, hole: h };
   let els = '';
-  if (h) els = (h.id === CM_ID ? courseOverlaySVG(k) : '') + elementsSVG(h.elements, ctx, S.selId) + (h.id === CM_ID ? areaSVG(k) : '');
+  if (h) els = (h.id === CM_ID ? courseOverlaySVG(rk, false, k) : '') + elementsSVG(h.elements, ctx, S.selId) + (h.id === CM_ID ? areaSVG(k) : '');
   $('#layerEls').innerHTML = els;
 
   let ui = '';
@@ -2434,10 +2446,11 @@ svg.addEventListener('pointerdown', e => {
   const base = { sx: sp.x, sy: sp.y, tx: S.view.tx, ty: S.view.ty, start: wp, moved: false };
   if (e.button === 1 || spaceDown) { gesture = { ...base, type: 'pan' }; svg.classList.add('panning'); return; }
   const t = e.target, vH = t.closest('[data-v]'), iH = t.closest('[data-ins]'), g = t.closest('[data-id]');
+  if (S.mode === 'course' && !S.readOnly && cm().frame && (t.closest('[data-fc]') || t.closest('[data-fcs]'))) { const f = cm().frame; gesture = { ...base, type: t.closest('[data-fcs]') ? 'compasssize' : 'compassmove', orig: { ...f } }; return; }
   if (S.mode === 'course' && !S.readOnly && t.closest('[data-fh]') && cm().frame) { const f = cm().frame; gesture = { ...base, type: 'framesize', idx: +t.closest('[data-fh]').dataset.fh, orig: { ...f } }; return; }
   if (S.mode === 'course' && !S.readOnly && (S.tool === 'select' || S.tool === 'movehole') && t.closest('[data-numbadge]')) {
     const hg = t.closest('[data-holeid]'), hh = hg && S.holes.find(x => x.id === hg.dataset.holeid);
-    if (hh) { gesture = { ...base, type: 'cnumdrag', hole: hh, orig: { ...(hh.cnum || { x: 0, y: 0 }) } }; return; }
+    if (hh) { const tee = hh.elements.find(e => e.type === 'tee'); gesture = { ...base, type: 'cnumdrag', hole: hh, rk: courseRefK(), orig: { ...(hh.cnum || (tee ? teeNumDefault(tee, courseRefK()) : { x: 24, y: 0 })) } }; return; }
   }
   if (S.tool === 'select' && h) {
     const sel = selEl();
@@ -2453,7 +2466,7 @@ svg.addEventListener('pointerdown', e => {
       const id = g.dataset.id;
       if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
       if (!S.readOnly && t.closest('[data-numbadge]')) {
-        const el = selEl(); if (el) { gesture = { ...base, type: 'numdrag', orig: { x: num(props(el).numDx, 0), y: num(props(el).numDy, 0) } }; return; }
+        const el = selEl(); if (el) { gesture = { ...base, type: 'numdrag', orig: props(el).numDx !== undefined ? { x: num(props(el).numDx, 0), y: num(props(el).numDy, 0) } : teeNumDefault(el, 1 / S.view.s) }; return; }
       }
       if (!S.readOnly) { const el = selEl(); gesture = { ...base, type: 'move', orig: el.pts.map(p => p.slice()), links: linkedEnds(h, el) }; }
       else gesture = { ...base, type: 'maybe' };
@@ -2495,6 +2508,13 @@ svg.addEventListener('pointermove', e => {
     if (!g.histDone) { pushHist(h); g.histDone = true; }
     g.moved = true; el.pts[g.idx] = Types[el.type].type === 'flight' ? snapPt(wp) : wp; render(); updateDerived(); return;
   }
+  if (g.type === 'compassmove' || g.type === 'compasssize') {
+    const f = cm().frame, o = g.orig; if (!f) return; g.moved = true;
+    const l = rotPt(wp[0] - o.cx, wp[1] - o.cy, o.rot);
+    if (g.type === 'compassmove') { f.px = f3(clamp(l[0] / o.w + .5, 0, 1)); f.py = f3(clamp(l[1] / o.h + .5, 0, 1)); }
+    else { const q = [(o.px - .5) * o.w, (o.py - .5) * o.h]; f.ps = f3(clamp(Math.hypot(l[0] - q[0], l[1] - q[1]) / 1.12 / Math.min(o.w, o.h), .02, .3)); }
+    render(); return;
+  }
   if (g.type === 'framesize') {
     const f = cm().frame, o = g.orig; if (!f) return; g.moved = true;
     const sx = [-1, 1, 1, -1][g.idx], sy = [-1, -1, 1, 1][g.idx], ox = -sx * o.w / 2, oy = -sy * o.h / 2;
@@ -2508,12 +2528,12 @@ svg.addEventListener('pointermove', e => {
   }
   if (g.type === 'cnumdrag') {
     if (!g.moved && Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return;
-    g.moved = true; g.hole.cnum = { x: f3(g.orig.x + wp[0] - g.start[0]), y: f3(g.orig.y + wp[1] - g.start[1]) }; render(); return;
+    g.moved = true; g.hole.cnum = { x: f3(g.orig.x + (wp[0] - g.start[0]) / g.rk), y: f3(g.orig.y + (wp[1] - g.start[1]) / g.rk) }; render(); return;
   }
   if (g.type === 'numdrag') {
     const el = selEl(); if (!el) return;
     if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; pushHist(h); g.moved = true; }
-    el.props.numDx = f3(g.orig.x + wp[0] - g.start[0]); el.props.numDy = f3(g.orig.y + wp[1] - g.start[1]); render(); return;
+    const kk = 1 / S.view.s; el.props.numDx = f3(g.orig.x + (wp[0] - g.start[0]) / kk); el.props.numDy = f3(g.orig.y + (wp[1] - g.start[1]) / kk); render(); return;
   }
   if (g.type === 'holemove') { g.moved = true; g.hole.cpos = { x: f3(g.orig.x + wp[0] - g.start[0]), y: f3(g.orig.y + wp[1] - g.start[1]) }; render(); return; }
   if (g.type === 'bgmove') {
@@ -2530,7 +2550,7 @@ function endPointer(e, cancelled) {
   gesture = null;
   if (cancelled) return;
   const h = curHole();
-  if (g.type === 'area' || g.type === 'framesize') { persist(cm()); if (g.type === 'framesize') renderSide(true); render(); return; }
+  if (g.type === 'area' || g.type === 'framesize' || g.type === 'compassmove' || g.type === 'compasssize') { persist(cm()); if (g.type !== 'area') renderSide(true); render(); return; }
   if (g.type === 'maybe') handleClick(toWorld(screenPt(e)), screenPt(e));
   else if (g.type === 'holemove' || g.type === 'cnumdrag') { if (g.moved) { persist(g.hole); if (g.type === 'cnumdrag') renderSide(true); } }
   else if ((g.type === 'move' || g.type === 'vertex' || g.type === 'bgmove' || g.type === 'numdrag') && g.moved) { persist(h); updateDerived(); renderHolesList(); if (g.type === 'numdrag') renderSide(true); }
@@ -2689,7 +2709,7 @@ function renderCourseSide() {
   }
   if (!ro) {
     const f = c.frame;
-    html += `<section class="card"><h2>Map frame</h2><p class="meta">${f ? 'The course map export shows only the yellow frame, like a sign. The compass rose points north.' : 'The export shows the whole map. Add a frame to resize, rotate and crop it, and to add a compass rose.'}</p>${f ? `<label class="fld"><span>Rotation <output>${Math.round(f.rot)}°</output></span><input type="range" data-fr="rot" min="0" max="359" step="1" value="${Math.round(f.rot)}"></label><label class="fld"><span>Shape</span><select data-fr="shape"><option value="land" ${f.w >= f.h ? 'selected' : ''}>Landscape</option><option value="port" ${f.w < f.h ? 'selected' : ''}>Portrait</option></select></label>` : ''}<div class="btnrow"><button class="btn small primary" data-act="areafit">${f ? 'Fit to course' : 'Add frame'}</button><button class="btn small ${S.tool === 'area' ? 'primary' : ''}" data-act="areatool">Move frame</button>${f ? '<button class="btn small" data-act="areaview">Use current view</button><button class="btn small" data-act="areaclear">Remove</button>' : ''}</div></section>`;
+    html += `<section class="card"><h2>Map frame</h2><p class="meta">${f ? 'The course map export shows only the yellow frame, like a sign. The compass rose points north.' : 'The export shows the whole map. Add a frame to resize, rotate and crop it, and to add a compass rose.'}</p>${f ? `<label class="fld"><span>Rotation <output>${Math.round(f.rot)}°</output></span><input type="range" data-fr="rot" min="0" max="359" step="1" value="${Math.round(f.rot)}"></label><label class="chk"><input type="checkbox" data-fr="compass" ${f.compass ? 'checked' : ''}>Compass rose</label>${f.compass ? `<label class="fld"><span>Compass size <output>${Math.round(f.ps * 100)}%</output></span><input type="range" data-fr="cs" min="2" max="30" step="1" value="${Math.round(f.ps * 100)}"></label><p class="meta">Drag the compass to move it, or the dot on its edge to resize it.</p>` : ''}<label class="fld"><span>Shape</span><select data-fr="shape"><option value="land" ${f.w >= f.h ? 'selected' : ''}>Landscape</option><option value="port" ${f.w < f.h ? 'selected' : ''}>Portrait</option></select></label>` : ''}<div class="btnrow"><button class="btn small primary" data-act="areafit">${f ? 'Fit to course' : 'Add frame'}</button><button class="btn small ${S.tool === 'area' ? 'primary' : ''}" data-act="areatool">Move frame</button>${f ? '<button class="btn small" data-act="areaview">Use current view</button><button class="btn small" data-act="areaclear">Remove</button>' : ''}</div></section>`;
   }
   const chk = (key, label) => `<label class="chk"><input type="checkbox" data-cs="${key}" ${sh[key] ? 'checked' : ''} ${dis}>${label}</label>`;
   const more = Object.values(Types).filter(t => t.scope !== 'course' && !['tee', 'basket', 'flight'].includes(t.type)).map(t => chk(t.type, esc(SHOW_LABELS[t.type] || t.label))).join('');
@@ -2789,8 +2809,10 @@ function onPanelInput(e) {
   if (t.dataset.fr) {
     const f = cm().frame; if (!f) return;
     if (t.dataset.fr === 'rot') f.rot = clamp(+t.value || 0, 0, 359);
+    else if (t.dataset.fr === 'compass') { f.compass = t.checked; persist(cm()); render(); renderSide(true); return; }
+    else if (t.dataset.fr === 'cs') f.ps = clamp((+t.value || 7) / 100, .02, .3);
     else if (t.dataset.fr === 'shape') { const want = t.value === 'port'; if ((f.w < f.h) !== want) { const w = f.w; f.w = f.h; f.h = w; } }
-    const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.dataset.fr === 'rot' ? Math.round(f.rot) + '°' : '';
+    const o = t.parentElement.querySelector('output'); if (o) o.textContent = t.dataset.fr === 'rot' ? Math.round(f.rot) + '°' : t.dataset.fr === 'cs' ? Math.round(f.ps * 100) + '%' : '';
     persist(cm()); render(); if (t.dataset.fr === 'shape') renderSide(true); return;
   }
   if (t.dataset.cs) { const key = t.dataset.cs, sh = cshow(); if (!(key in sh)) return; sh[key] = t.checked; persist(cm()); render(); return; }
@@ -2864,8 +2886,8 @@ side.addEventListener('click', e => {
   else if (act === 'delsel') deleteSel();
   else if (act === 'numreset' && h && selEl()) { pushHist(h); const p = selEl().props; delete p.numDx; delete p.numDy; persist(h); renderSide(true); render(); }
   else if (act === 'areatool') { setTool(S.tool === 'area' ? 'select' : 'area'); renderSide(true); }
-  else if (act === 'areafit') { const o = cm().frame; cm().frame = fitFrame(o ? o.rot : 0, o ? o.w < o.h : false); persist(cm()); renderSide(true); render(); }
-  else if (act === 'areaview') { const o = cm().frame; cm().frame = { ...viewFrame(), rot: o ? o.rot : 0 }; persist(cm()); renderSide(true); render(); }
+  else if (act === 'areafit') { const o = cm().frame; cm().frame = { ...fitFrame(o ? o.rot : 0, o ? o.w < o.h : false), ...(o ? { compass: o.compass, px: o.px, py: o.py, ps: o.ps } : {}) }; persist(cm()); renderSide(true); render(); }
+  else if (act === 'areaview') { const o = cm().frame; cm().frame = { ...viewFrame(), ...(o ? { rot: o.rot, compass: o.compass, px: o.px, py: o.py, ps: o.ps } : {}) }; persist(cm()); renderSide(true); render(); }
   else if (act === 'areaclear') { delete cm().frame; persist(cm()); renderSide(true); render(); }
   else if (act === 'cnumreset') { for (const x of S.holes) if (x.cnum) { x.cnum = null; persist(x); } renderSide(true); render(); }
   else if (act === 'tofront') setOrder('front');
@@ -3135,8 +3157,8 @@ $('#pngBtn').addEventListener('click', async () => {
   c.fillStyle = '#79a05a'; c.fillRect(0, head, W, Hm);
   const src = effSrc(h), eb = effBg(h);
   if (src && eb) { try { const im = await loadImg(src); c.save(); c.beginPath(); c.rect(0, head, W, Hm); c.clip(); c.globalAlpha = eb.opacity; if (fr) { c.translate(W / 2, head + Hm / 2); c.rotate(fr.rot * Math.PI / 180); c.scale(sc, sc); c.translate(-fr.cx, -fr.cy); c.drawImage(im, eb.x, eb.y, eb.w, eb.w * eb.aspect); } else c.drawImage(im, (eb.x - bx) * sc, (eb.y - by) * sc + head, eb.w * sc, eb.w * eb.aspect * sc); c.restore(); } catch (e) { } }
-  const k = 1 / sc, ctx = { k, hole: h, export: true };
-  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hm}" viewBox="${f3(bx)} ${f3(by)} ${f3(bw)} ${f3(bh)}"><defs>${defsHTML(k)}</defs>${fr ? `<g transform="rotate(${f3(fr.rot)} ${f3(fr.cx)} ${f3(fr.cy)})">` : ''}${isCm ? courseOverlaySVG(k, true) : ''}${elementsSVG(h.elements, ctx, null)}${fr ? '</g>' : ''}${fr ? compassSVG(bx + Math.min(bw, bh) * .1, by + bh - Math.min(bw, bh) * .1, Math.min(bw, bh) * .06, fr.rot, k) : ''}</svg>`;
+  const k = isCm ? courseRefK() : 1 / sc, ctx = { k, hole: h, export: true };
+  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hm}" viewBox="${f3(bx)} ${f3(by)} ${f3(bw)} ${f3(bh)}"><defs>${defsHTML(k)}</defs>${fr ? `<g transform="rotate(${f3(fr.rot)} ${f3(fr.cx)} ${f3(fr.cy)})">` : ''}${isCm ? courseOverlaySVG(k, true) : ''}${elementsSVG(h.elements, ctx, null)}${fr ? '</g>' : ''}${fr && fr.compass ? compassSVG(bx + fr.px * bw, by + fr.py * bh, Math.min(bw, bh) * fr.ps, fr.rot, k) : ''}</svg>`;
   try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr)); c.drawImage(im, 0, head); }
   catch (e) { setStatus('Couldn’t draw the hole image.'); return; }
   c.fillStyle = '#1d4a37'; c.fillRect(0, 0, W, head);
