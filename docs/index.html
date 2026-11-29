@@ -844,7 +844,7 @@ registerType({
   type: 'flight', label: 'Flight path', key: 'f', kind: 'line',
   icon: '<path d="M5 20C5 11 17 13 18 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 6.5 18.5 3.5 19.5 8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   hint: 'Click from tee to basket to draw the line. Points snap to the tee and basket. Double-click or press Finish to end.',
-  defaults: { style: 'main', color: '#ffffff', curved: true, showLength: true, label: '', fairway: true, wStart: 3, wEnd: 18 },
+  defaults: { style: 'main', color: '#ffffff', curved: true, showLength: true, label: '', fairway: true, wStart: 3, wEnd: 18, linked: true },
   fields: [
     { key: 'style', label: 'Line', type: 'select', options: [['main', 'Main line (solid)'], ['alt', 'Alternate line (dashed)']] },
     { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#ff7ab6', '#5ec8ff', '#ff8a3d', '#e8743b'] },
@@ -853,6 +853,7 @@ registerType({
     { key: 'fairway', label: 'Show fairway corridor', type: 'checkbox', rerender: true },
     { key: 'wStart', label: 'Fairway width at tee (m)', type: 'number', min: .5, max: 80, step: .5, showIf: p => p.fairway, remember: true },
     { key: 'wEnd', label: 'Fairway width at basket (m)', type: 'number', min: .5, max: 80, step: .5, showIf: p => p.fairway, remember: true },
+    { key: 'linked', label: 'Follow the tee and basket when they move', type: 'checkbox' },
     { key: 'label', label: 'Label (e.g. Hyzer)', type: 'text' },
   ],
   shape: el => ({ curved: props(el).curved !== false, closed: false }),
@@ -1030,13 +1031,13 @@ registerType({
 });
 
 registerType({
-  type: 'path', label: 'Path or road', key: 'p', kind: 'line', layer: -1, noFit: true, scope: 'both',
+  type: 'path', label: 'Path, road or creek', key: 'p', kind: 'line', layer: -1, noFit: true, scope: 'both',
   icon: '<path d="M4 20C8 14 6 9 12 8s9-3 8-5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>',
-  hint: 'Click along the path or road. Double-click or press Finish to end.',
+  hint: 'Click along the path, road or creek. Pick the blue color for a creek. Double-click or press Finish to end.',
   defaults: { width: 2.5, color: '#b08d5a', curved: true },
   fields: [
     { key: 'width', label: 'Width (m)', type: 'range', min: .5, max: 12, step: .5, unit: ' m', remember: true },
-    { key: 'color', label: 'Color', type: 'swatch', options: ['#b08d5a', '#d8c9a8', '#8a8a8a', '#6b4f2a'] },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#b08d5a', '#d8c9a8', '#8a8a8a', '#6b4f2a', '#3d9bd8'] },
     { key: 'curved', label: 'Smooth curve', type: 'checkbox' },
   ],
   shape: el => ({ curved: props(el).curved !== false, closed: false }),
@@ -1074,6 +1075,27 @@ registerType({
     if (hz.hatch) s += `<path d="${d}" fill="url(#${ctx.pfx || ''}hatch)" fill-opacity=".7"/>`;
     if (p.showLabel !== false) { const c = centroid(el.pts); s += txt(c[0], c[1], p.label || hz.label, k, { size: 12 }); }
     return s;
+  },
+});
+
+registerType({
+  type: 'lake', label: 'Water', key: 'q', kind: 'area', scope: 'both',
+  icon: '<path d="M4 9c2-2 3-2 5 0s3 2 5 0 3-2 6 0M4 14c2-2 3-2 5 0s3 2 5 0 3-2 6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 18h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>',
+  hint: 'Click around a pond or lake. Click the first point or press Finish to close it. Use Path, road or creek (blue) for a creek.',
+  defaults: { label: '', showLabel: false, curved: true },
+  fields: [
+    { key: 'label', label: 'Name (optional)', type: 'text' },
+    { key: 'showLabel', label: 'Show the name on the map', type: 'checkbox' },
+    { key: 'curved', label: 'Smooth edges', type: 'checkbox' },
+  ],
+  shape: el => ({ curved: props(el).curved !== false, closed: true }),
+  render(el, ctx) {
+    const { k } = ctx, p = props(el), hz = HAZ.water;
+    if (el.pts.length < 3) return `<path d="${pathD(el.pts, false, false)}" stroke="${hz.stroke}" stroke-width="${f3(2 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(4 * k)}" fill="none"/>`;
+    const d = pathD(el.pts, p.curved !== false, true);
+    let out = `<path d="${d}" fill="${hz.fill}" fill-opacity="${hz.op}" stroke="${hz.stroke}" stroke-width="${f3(2 * k)}" stroke-linejoin="round"/>`;
+    if (p.showLabel && p.label) { const c = centroid(el.pts); out += txt(c[0], c[1], p.label, k, { size: 12 }); }
+    return out;
   },
 });
 
@@ -1317,7 +1339,7 @@ function sanitizeBg(b) {
 }
 /* What the course map shows from the holes. */
 function sanitizeShow(o) {
-  const d = { tee: true, basket: true, flight: true, numbers: true, rings: false, lengths: false, fairway: false };
+  const d = { tee: true, basket: true, flight: true, numbers: true, rings: false, lengths: false, fairway: false, lake: true };
   for (const t of Object.values(Types)) if (t.scope !== 'course' && !(t.type in d)) d[t.type] = false;
   if (o && typeof o === 'object') for (const k of Object.keys(d)) if (typeof o[k] === 'boolean') d[k] = o[k];
   return d;
@@ -2338,6 +2360,17 @@ function zoomAt(sp, f) {
 const ptrs = new Map();
 let gesture = null, lastClick = null, spaceDown = false;
 const screenPt = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+/* Flight path ends that sit on a tee (start) or basket (end) move with it, unless the path has “Follow” switched off.
+   Dragging an end away from the tee or basket disconnects it; dragging it back onto one snaps it on again. */
+function linkedEnds(h, el) {
+  const out = []; if (!h || !el || (el.type !== 'tee' && el.type !== 'basket')) return out;
+  for (const f of h.elements) {
+    if (f.type !== 'flight' || props(f).linked === false) continue;
+    const i = el.type === 'tee' ? 0 : f.pts.length - 1;
+    if (dist(f.pts[i], el.pts[0]) < 0.05) out.push({ f, i });
+  }
+  return out;
+}
 function snapPt(wp) {
   const h = curHole(); if (!h) return wp;
   const lim = 14 / S.view.s;
@@ -2371,7 +2404,7 @@ svg.addEventListener('pointerdown', e => {
     if (g) {
       const id = g.dataset.id;
       if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
-      if (!S.readOnly) { const el = selEl(); gesture = { ...base, type: 'move', orig: el.pts.map(p => p.slice()) }; }
+      if (!S.readOnly) { const el = selEl(); gesture = { ...base, type: 'move', orig: el.pts.map(p => p.slice()), links: linkedEnds(h, el) }; }
       else gesture = { ...base, type: 'maybe' };
       return;
     }
@@ -2401,7 +2434,9 @@ svg.addEventListener('pointermove', e => {
     const el = selEl(); if (!el) return;
     if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; h.elements.forEach(x => x.id === el.id && (x.pts = g.orig.map(p => p.slice()))); pushRaw(h, snap(h)); g.moved = true; }
     const dx = wp[0] - g.start[0], dy = wp[1] - g.start[1];
-    el.pts = g.orig.map(p => [p[0] + dx, p[1] + dy]); render(); updateDerived(); return;
+    el.pts = g.orig.map(p => [p[0] + dx, p[1] + dy]);
+    for (const L of g.links || []) L.f.pts[L.i] = [el.pts[0][0], el.pts[0][1]];
+    render(); updateDerived(); return;
   }
   if (g.type === 'vertex') {
     const el = selEl(); if (!el) return;
@@ -2551,7 +2586,7 @@ function selMeta(el) {
   return `${el.pts.length} points, ${fmt(polyLen(samplePath(el.pts, sh.curved, sh.closed)))} long. Drag the white dots to reshape, the yellow ones to add a point. Double-click a white dot to remove it.`;
 }
 let delHoleArmed = 0;
-const SHOW_LABELS = { mando: 'Mandos', dz: 'Drop zones', arrow: 'Direction arrows', tree: 'Trees', ob: 'OB lines', path: 'Paths and roads', hazard: 'Hazard areas', note: 'Text notes' };
+const SHOW_LABELS = { mando: 'Mandos', dz: 'Drop zones', arrow: 'Direction arrows', tree: 'Trees', ob: 'OB lines', path: 'Paths, roads and creeks', hazard: 'Hazard areas', note: 'Text notes' };
 function renderCourseSide() {
   const side = $('#side'), ro = S.readOnly, dis = ro ? 'disabled' : '', c = cm(), sh = cshow(), el = selEl();
   let html = `<section class="card"><h2>Course map</h2><p class="meta">${S.holes.length === 1 ? '1 hole' : S.holes.length + ' holes'} on the map. Add a course image, drag each hole into place on it, then add toilets, parking and other facilities from the toolbar.</p></section>`;

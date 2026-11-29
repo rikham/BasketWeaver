@@ -30,6 +30,8 @@ If Playwright is available, a headless check of `docs/index.html` with network b
    - To add a new graphic, add one `registerType` block. The toolbar and panel pick it up automatically.
    - Renders work in world meters. `ctx.k` converts screen pixels to meters, so `12 * k` means 12 px.
    - `ctx.theme` is set on signs (from the template). Use `th(ctx, key, value, default)` so elements left at their default color take the template color.
+   - A flight path whose first point sits on a tee (or last point on a basket) follows it when it is dragged (`linkedEnds()`); the flight field `linked` turns this off. The link is simply that the points coincide, so dragging an end away breaks it and snapping it back restores it.
+   - Type ids must be unique across `registerType` calls and `FACILITIES` (the course facility `water` is drinking water; the body-of-water tool is `lake`).
 4. **State.** `S` holds the app state: holes, current hole, selection, tool, view, mode (`map` | `sign`). Holes are sanitized on load (`sanitizeHole`, `sanitizeEl`). Hole numbers are short strings like `5b`.
 5. **Undo/redo**, per hole, as JSON snapshots.
 6. **Storage.** `Store` saves to `localStorage` per course. In the claude.ai version, `Store.db` syncs to a shared database; in the standalone file `STANDALONE` is true and `Store.db` stays null.

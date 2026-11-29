@@ -44,13 +44,14 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 | Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Double-click a white dot to remove it. |
 | Tee pad (T) | A tee. Set its direction, color and label in the panel. |
 | Basket (B) | A basket with a 10 m circle. A second circle is optional. |
-| Flight path (F) | The line from tee to basket. Points snap to the tee and basket. Shows length and an optional fairway corridor. |
+| Flight path (F) | The line from tee to basket. Points snap to the tee and basket, and the ends follow them when you move the tee or basket. Untick “Follow the tee and basket when they move” in the panel, or drag an end away, to disconnect it. Shows length and an optional fairway corridor. |
 | Mando (M) | A mandatory marker. Point its arrow the way the disc must pass. |
 | Drop zone (D) | A drop zone marker. |
 | Direction arrow (A) | For example the way to the next tee. |
 | Tree (R) | Click to drop many trees. Esc when done. |
 | OB line (O) | Out of bounds, with tick marks. Double-click to finish. |
-| Path or road (P) | A path drawn under everything else. |
+| Path, road or creek (P) | A line drawn under everything else. Pick the blue color for a creek. |
+| Water (Q) | A pond or lake: click around it and close the shape. |
 | Hazard area (H) | An area such as water. Click the first point or press Finish to close it. |
 | Text note (N) | A label you type in the panel. |
 
