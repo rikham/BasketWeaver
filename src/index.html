@@ -1524,34 +1524,62 @@ function simplifyPts(pts, tol) {
   }
   return pts.filter((_, i) => keep[i]);
 }
+/* A GPX file from tracker.html holds a tee (the anchor), and any of: a basket, trees, mandos, drop zones (waypoints with a type),
+   and flight paths and OB lines (tracks with a type). A track without a type is a flight path (older files). Everything is turned into
+   meters from the tee (x east, y south) and laid onto the hole. If the hole already has a tee and basket, the survey is turned and scaled
+   so its tee and basket land on them; the map’s own tee and basket are never duplicated. */
 async function importGpxFlight(file) {
   const h = curHole(); if (!h || S.readOnly) return;
   let doc; try { doc = new DOMParser().parseFromString(await file.text(), 'application/xml'); } catch (e) { doc = null; }
-  const nodes = doc ? [...doc.querySelectorAll('trkpt')] : [];
-  const ll = nodes.map(n => [parseFloat(n.getAttribute('lat')), parseFloat(n.getAttribute('lon'))]).filter(q => isFinite(q[0]) && isFinite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180);
-  if (ll.length < 2) { setStatus('No GPS trail found in that file.'); return; }
-  // Flat-earth meters from the first fix: x is east, y is south (the map's y points down).
-  const lat0 = ll[0][0], mLat = 111320, mLon = 111320 * Math.cos(lat0 * Math.PI / 180);
-  let raw = ll.map(q => [(q[1] - ll[0][1]) * mLon, -(q[0] - lat0) * mLat]);
-  raw = simplifyPts(raw, 2.5);
-  if (raw.length > 14) { let tol = 3; while (raw.length > 14 && tol < 40) raw = simplifyPts(raw, tol *= 1.3); }
-  const tee = h.elements.find(e => e.type === 'tee'), basket = h.elements.find(e => e.type === 'basket');
-  const a = raw[0], b = raw[raw.length - 1], v = [b[0] - a[0], b[1] - a[1]], vl = Math.hypot(v[0], v[1]);
-  const t0 = tee ? tee.pts[0] : [0, 0];
+  const ok = q => isFinite(q[0]) && isFinite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180;
+  const ll = n => [parseFloat(n.getAttribute('lat')), parseFloat(n.getAttribute('lon'))];
+  const typeOf = n => { const t = n.querySelector('type'); return t ? t.textContent.trim().toLowerCase() : ''; };
+  const spots = doc ? [...doc.querySelectorAll('wpt')].map(n => ({ type: typeOf(n), q: ll(n) })).filter(w => ok(w.q)) : [];
+  const lines = doc ? [...doc.querySelectorAll('trk')].map(n => ({ type: typeOf(n) === 'ob' ? 'ob' : 'flight', q: [...n.querySelectorAll('trkpt')].map(ll).filter(ok) })).filter(l => l.q.length >= 2) : [];
+  if (!spots.length && !lines.length) { setStatus('No GPS data found in that file.'); return; }
+  const gTee = (spots.find(w => w.type === 'tee') || {}).q, gBasket = (spots.find(w => w.type === 'basket') || {}).q;
+  const flight0 = lines.find(l => l.type === 'flight');
+  const o = gTee || (flight0 && flight0.q[0]) || (spots[0] && spots[0].q) || lines[0].q[0];
+  const mLat = 111320, mLon = 111320 * Math.cos(o[0] * Math.PI / 180), toM = q => [(q[1] - o[1]) * mLon, -(q[0] - o[0]) * mLat];
+  const gT = gTee ? [0, 0] : flight0 ? toM(flight0.q[0]) : null;
+  const gB = gBasket ? toM(gBasket) : flight0 ? toM(flight0.q[flight0.q.length - 1]) : null;
+  const mapTee = h.elements.find(e => e.type === 'tee'), mapBasket = h.elements.find(e => e.type === 'basket');
+  // placement: GPS tee -> map tee (or the origin), turned and scaled so the GPS basket meets the map basket
+  const t0 = mapTee ? mapTee.pts[0] : [0, 0], g0 = gT || [0, 0];
   let c = 1, sn = 0, note = '';
-  if (basket && vl > 5) {
-    // Turn and scale the trail so it runs from the tee to the basket on this map.
-    const w = [basket.pts[0][0] - t0[0], basket.pts[0][1] - t0[1]], wl = Math.hypot(w[0], w[1]);
-    if (wl > 1) { const sc = wl / vl; c = sc * (v[0] * w[0] + v[1] * w[1]) / (vl * wl); sn = sc * (v[0] * w[1] - v[1] * w[0]) / (vl * wl); if (Math.abs(sc - 1) > .25) note = ' The GPS length differed from the map by ' + Math.round(Math.abs(sc - 1) * 100) + '%.'; }
-  } else note = basket ? '' : ' No basket on the map, so the trail keeps its true scale and points north up.';
-  const pts = raw.map(q => { const x = q[0] - a[0], y = q[1] - a[1]; return [f3(t0[0] + c * x - sn * y), f3(t0[1] + sn * x + c * y)]; });
-  if (tee) pts[0] = [...tee.pts[0]];
-  if (basket && vl > 5) pts[pts.length - 1] = [...basket.pts[0]];
+  if (mapBasket && gT && gB) {
+    const v = [gB[0] - gT[0], gB[1] - gT[1]], w = [mapBasket.pts[0][0] - t0[0], mapBasket.pts[0][1] - t0[1]], vl = Math.hypot(v[0], v[1]), wl = Math.hypot(w[0], w[1]);
+    if (vl > 5 && wl > 1) { const sc = wl / vl; c = sc * (v[0] * w[0] + v[1] * w[1]) / (vl * wl); sn = sc * (v[0] * w[1] - v[1] * w[0]) / (vl * wl); if (Math.abs(sc - 1) > .25) note = ' The GPS length differed from the map by ' + Math.round(Math.abs(sc - 1) * 100) + '%.'; }
+  } else if (!mapBasket) note = ' The survey keeps its true scale and points north up.';
+  const M = m => { const x = m[0] - g0[0], y = m[1] - g0[1]; return [f3(t0[0] + c * x - sn * y), f3(t0[1] + sn * x + c * y)]; };
+  const simp = (pts, tol, max) => { let r = simplifyPts(pts, tol); let t = tol; while (r.length > max && t < 60) r = simplifyPts(pts, t *= 1.3); return r; };
+  const add = [], made = {};
+  const push = (type, pts, props) => { add.push({ id: uid(), type, pts, props: { ...startProps(type), ...(props || {}) } }); made[type] = (made[type] || 0) + 1; };
+  const teeP = mapTee ? mapTee.pts[0] : gT ? M(gT) : null, basketP = mapBasket ? mapBasket.pts[0] : gB && (gBasket || flight0) ? M(gB) : null;
+  if (!mapTee && gTee) {
+    const toward = gBasket ? toM(gBasket) : flight0 ? toM(flight0.q[Math.min(3, flight0.q.length - 1)]) : null;
+    let angle = 0; if (toward) { const d = M(toward); angle = Math.round((Math.atan2(d[1] - teeP[1], d[0] - teeP[0]) * 180 / Math.PI + 90 + 360) % 360); }
+    push('tee', [teeP], { angle });
+  }
+  if (!mapBasket && gBasket) push('basket', [M(toM(gBasket))]);
+  for (const l of lines) {
+    let pts = l.q.map(toM);
+    if (l.type === 'flight') {
+      pts = simp(pts, 2.5, 14).map(M);
+      if (teeP) pts[0] = [...teeP];
+      if (basketP && (gBasket || mapBasket)) pts[pts.length - 1] = [...basketP];
+      push('flight', pts);
+    } else push('ob', simp(pts, 1.5, 40).map(M));
+  }
+  for (const w of spots) if (['tree', 'mando', 'dz'].includes(w.type)) push(w.type, [M(toM(w.q))]);
+  if (!add.length) { setStatus('Nothing new to add from that file.'); return; }
   pushHist(h);
-  const el = { id: uid(), type: 'flight', pts, props: startProps('flight') };
-  h.elements.push(el); S.selId = el.id; persist(h);
+  for (const e of add) h.elements.push(e);
+  S.selId = add[add.length - 1].id; persist(h);
   renderSide(true); renderHolesList(); render();
-  setStatus('Added a flight path with ' + pts.length + ' points.' + note);
+  const names = { tee: 'tee', basket: 'basket', flight: 'flight path', ob: 'OB line', tree: 'tree', mando: 'mando', dz: 'drop zone' };
+  setStatus('Added ' + Object.entries(made).map(([t, n]) => n + ' ' + names[t] + (n > 1 ? (t === 'flight' ? 's' : 's') : '')).join(', ') + '.' + note);
+  fitView();
 }
 async function addHoleSponsor(file) {
   const h = curHole(); if (!h || S.readOnly) return;
@@ -2371,7 +2399,7 @@ function renderSide(force) {
     <label class="fld"><span>Notes</span><textarea rows="3" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
   </section>`;
 
-  if (!ro) html += `<section class="card"><h2>Flight path from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. The trail is fitted from this hole’s tee to its basket.</p><div class="btnrow"><label class="btn small">Add GPS trail<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
+  if (!ro) html += `<section class="card"><h2>Survey from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. It can hold the tee, basket, flight paths, OB lines, trees, mandos and drop zones. If this hole already has a tee and basket, the survey is fitted between them.</p><div class="btnrow"><label class="btn small">Add GPS survey<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
 
   if (!ro || effBg(h)) html += aerialCardHTML(h, ro, dis);
   if (!ro) html += `<div class="btnrow"><button class="btn danger" data-act="delhole">${delHoleArmed ? 'Click again to delete hole ' + esc(h.number) : 'Delete hole'}</button></div>`;

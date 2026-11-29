@@ -5,7 +5,7 @@ Make disc golf hole maps and tee signs. Works offline in your browser.
 - Draw holes: tee pads, baskets with circles, flight paths with fairway corridors, OB lines with tick marks, mandos, trees, hazards, drop zones, direction arrows, paths and notes.
 - Trace over an aerial screenshot and set its scale, for the whole course or for a single hole.
 - Show the whole course on one map with toilets, parking and other facilities.
-- Record a flight path by walking it with your phone (`tracker.html`) and import it.
+- Survey a hole with your phone (`tracker.html`): mark the tee, walk flight paths and OB lines, mark the basket and trees, then import the file.
 - Turn every hole into a tee sign. The map turns so the tee is at the bottom and the basket at the top.
 - Design your own sign template: layout, colors, fonts, logo, and a sponsor logo that can be set per hole. Ten starting styles, including a pirate treasure map.
 - Save signs as PNG, or all holes as one PDF.

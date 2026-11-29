@@ -3,86 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Basket Weaver trail recorder</title>
+<title>Basket Weaver survey recorder</title>
 <style>
-  :root { --bg:#f6f7f4; --fg:#1d2420; --mut:#5d6a62; --card:#fff; --acc:#1f7a4d; --bad:#b3261e; --line:#d9ded8; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141916; --fg:#e8ede9; --mut:#97a39b; --card:#1d2420; --acc:#4cc38a; --bad:#ff8a80; --line:#2d3731; } }
+  :root { --bg:#f6f7f4; --fg:#1d2420; --mut:#5d6a62; --card:#fff; --acc:#1f7a4d; --bad:#b3261e; --warn:#b36b00; --line:#d9ded8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141916; --fg:#e8ede9; --mut:#97a39b; --card:#1d2420; --acc:#4cc38a; --bad:#ff8a80; --warn:#ffb74d; --line:#2d3731; } }
   * { box-sizing: border-box; }
   body { margin:0; font:17px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); padding:16px; max-width:520px; margin-inline:auto; }
   h1 { font-size:1.3rem; margin:4px 0 4px; }
+  h2 { font-size:1rem; margin:0 0 4px; }
   p { color:var(--mut); margin:0 0 14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
-  .stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .stats b { display:block; font-size:1.5rem; }
-  .stats span { color:var(--mut); font-size:.85rem; }
-  button { width:100%; font:inherit; font-weight:600; padding:16px; border-radius:12px; border:0; background:var(--acc); color:#fff; margin-top:10px; }
+  .card p { margin-bottom:8px; font-size:.92rem; }
+  .gps { display:flex; align-items:center; gap:14px; }
+  .dot { width:18px; height:18px; border-radius:50%; background:var(--line); flex:none; }
+  .dot.good { background:var(--acc); } .dot.ok { background:var(--warn); } .dot.bad { background:var(--bad); }
+  .gps b { font-size:1.5rem; display:block; line-height:1.1; }
+  .gps span { color:var(--mut); font-size:.85rem; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { width:100%; font:inherit; font-weight:600; padding:15px 10px; border-radius:12px; border:0; background:var(--acc); color:#fff; margin-top:10px; }
+  .grid button { margin-top:0; }
   button.alt { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button.rec { background:var(--bad); }
   button:disabled { opacity:.45; }
+  ul { list-style:none; margin:8px 0 0; padding:0; color:var(--mut); font-size:.92rem; }
+  li { display:flex; justify-content:space-between; padding:3px 0; }
   #msg { min-height:1.4em; color:var(--mut); font-size:.95rem; }
   #msg.bad { color:var(--bad); }
+  [hidden] { display:none !important; }
 </style>
 </head>
 <body>
-<h1>Trail recorder</h1>
-<p>Stand on the tee, tap Start, walk to the basket, tap Stop. Keep this screen on while you walk. One trail per file.</p>
+<h1>Survey recorder</h1>
+<p>Start the GPS and wait for a good signal. Mark the tee: it is the anchor for everything else. Then walk the flight path or an OB line, and mark the basket, trees and other spots. Keep this screen on. Save one file per hole.</p>
+
 <div class="card">
-  <div class="stats">
-    <div><b id="dist">0 m</b><span>Distance</span></div>
-    <div><b id="acc">–</b><span>GPS accuracy</span></div>
-    <div><b id="pts">0</b><span>Points</span></div>
-    <div><b id="time">0:00</b><span>Time</span></div>
+  <div class="gps"><i class="dot" id="dot"></i><div><b id="acc">GPS is off</b><span id="accNote">Tap Start GPS</span></div></div>
+  <button id="gpsBtn">Start GPS</button>
+</div>
+
+<div class="card" id="teeCard" hidden>
+  <h2>1. Mark the tee</h2>
+  <p>Stand on the tee pad and wait until the dot is green. This is the anchor point of the hole.</p>
+  <button id="teeBtn">Mark tee here</button>
+</div>
+
+<div class="card" id="walkCard" hidden>
+  <h2>2. Walk and record</h2>
+  <p>Tap a line to start, walk it, then tap again to stop. You can record as many lines as you like.</p>
+  <div class="grid">
+    <button id="flightBtn">Flight path</button>
+    <button id="obBtn">OB line</button>
   </div>
-  <button id="start">Start at tee</button>
-  <button id="stop" disabled>Stop at basket and save</button>
-  <button id="discard" class="alt" disabled>Discard</button>
+</div>
+
+<div class="card" id="markCard" hidden>
+  <h2>3. Mark a spot</h2>
+  <p>Stand on it and tap. Marking the basket while a flight path is recording ends the path there.</p>
+  <div class="grid">
+    <button data-mark="basket">Basket</button>
+    <button data-mark="tree">Tree</button>
+    <button data-mark="mando">Mando</button>
+    <button data-mark="dz">Drop zone</button>
+  </div>
+</div>
+
+<div class="card" id="listCard" hidden>
+  <h2>Recorded</h2>
+  <ul id="list"></ul>
+  <button id="undo" class="alt">Undo last</button>
+  <button id="save">Save GPX file</button>
+  <button id="discard" class="alt">Discard everything</button>
 </div>
 <div id="msg" role="status"></div>
 <script>
 (() => {
-  const $ = id => document.getElementById(id), KEY = 'basketweaver:trail';
-  const MAX_ACC = 20, MIN_MOVE = 1.5;          // meters: ignore poor fixes, ignore jitter
-  let watch = null, pts = [], t0 = 0, timer = null, lock = null;
+  const $ = id => document.getElementById(id), KEY = 'basketweaver:survey';
+  const MAX_ACC = 20, GOOD_ACC = 8, MIN_MOVE = 1.5;          // meters: refuse poor fixes, show a green dot, ignore jitter
+  const NAMES = { tee: 'Tee', basket: 'Basket', tree: 'Tree', mando: 'Mando', dz: 'Drop zone', flight: 'Flight path', ob: 'OB line' };
+  let watch = null, lock = null;
+  let fixes = [];                       // recent good fixes, for averaging a marked spot
+  let last = null;                      // latest fix of any quality
+  let data = { spots: [], lines: [] };  // spots: {type, lat, lon, t}; lines: {type, pts:[{lat,lon,t}]}
+  let rec = null;                       // the line being recorded: an entry of data.lines
   const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
   const hav = (a, b) => { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
     const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
-  const total = () => pts.reduce((s, p, i) => i ? s + hav(pts[i - 1], p) : 0, 0);
-  const fmtT = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const show = () => { $('dist').textContent = Math.round(total()) + ' m'; $('pts').textContent = pts.length; $('time').textContent = t0 ? fmtT(Date.now() - t0) : '0:00'; };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ t0, pts })); } catch (e) {} };
-  const ui = on => { $('start').disabled = on; $('stop').disabled = !on; $('discard').disabled = !on; };
+  const len = pts => pts.reduce((s, p, i) => i ? s + hav(pts[i - 1], p) : 0, 0);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
+  const hasTee = () => data.spots.some(s => s.type === 'tee');
+
   async function keepAwake() { try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
   document.addEventListener('visibilitychange', () => { if (watch != null && document.visibilityState === 'visible') keepAwake(); });
 
+  // The position to use for a marked spot: the average of the good fixes from the last few seconds.
+  function here() {
+    const now = Date.now(); fixes = fixes.filter(f => now - f.t < 6000);
+    if (!fixes.length) return null;
+    const n = fixes.length;
+    return { lat: fixes.reduce((s, f) => s + f.lat, 0) / n, lon: fixes.reduce((s, f) => s + f.lon, 0) / n, t: now };
+  }
   function onFix(pos) {
-    const c = pos.coords; $('acc').textContent = Math.round(c.accuracy) + ' m';
-    if (c.accuracy > MAX_ACC) { say('Waiting for a better GPS signal…'); return; }
-    const p = { lat: c.latitude, lon: c.longitude, t: pos.timestamp };
-    if (!pts.length) say('Recording. Walk to the basket.');
-    if (!pts.length || hav(pts[pts.length - 1], p) >= MIN_MOVE) { pts.push(p); save(); }
-    show();
+    const c = pos.coords, p = { lat: c.latitude, lon: c.longitude, t: pos.timestamp, acc: c.accuracy };
+    last = p; $('acc').textContent = Math.round(c.accuracy) + ' m accuracy';
+    $('dot').className = 'dot ' + (c.accuracy <= GOOD_ACC ? 'good' : c.accuracy <= MAX_ACC ? 'ok' : 'bad');
+    $('accNote').textContent = c.accuracy <= GOOD_ACC ? 'Good signal' : c.accuracy <= MAX_ACC ? 'Usable. Waiting a little gives a better fix' : 'Too weak. Waiting for a better signal';
+    if (c.accuracy > MAX_ACC) { refresh(); return; }
+    fixes.push(p);
+    if (rec && (!rec.pts.length || hav(rec.pts[rec.pts.length - 1], p) >= MIN_MOVE)) { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); save(); }
+    refresh();
   }
-  function start() {
+  function startGps() {
     if (!navigator.geolocation) { say('This browser has no GPS support.', true); return; }
-    pts = []; t0 = Date.now(); ui(true); say('Looking for a GPS fix…'); keepAwake();
-    watch = navigator.geolocation.watchPosition(onFix, e => say(e.code === 1 ? 'Location is blocked. Allow it for this page and try again.' : 'GPS error: ' + e.message, true), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-    timer = setInterval(show, 1000); show();
+    keepAwake(); $('acc').textContent = 'Looking for a fix…'; $('accNote').textContent = 'This can take a minute';
+    watch = navigator.geolocation.watchPosition(onFix, e => say(e.code === 1 ? 'Location is blocked. Allow it for this page and try again.' : 'GPS error: ' + e.message, true), { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    say('Waiting for a good signal. Mark the tee when the dot is green.'); refresh();
   }
-  function halt() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; clearInterval(timer); try { lock && lock.release(); } catch (e) {} lock = null; ui(false); }
+  function stopGps() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; try { lock && lock.release(); } catch (e) {} lock = null; }
+
+  function mark(type) {
+    const p = here(); if (!p) { say('No usable GPS fix yet. Wait a moment.', true); return; }
+    if (type === 'tee' || type === 'basket') data.spots = data.spots.filter(s => s.type !== type);
+    if (type === 'basket' && rec && rec.type === 'flight') { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); endLine(); }
+    data.spots.push({ type, lat: p.lat, lon: p.lon, t: p.t }); save();
+    say((NAMES[type]) + ' marked (' + Math.round(last ? last.acc : 0) + ' m accuracy).'); refresh();
+  }
+  function toggleLine(type) {
+    if (rec) { const was = rec.type; endLine(); if (was === type) return; }
+    rec = { type, pts: [] }; data.lines.push(rec); save();
+    say('Recording the ' + NAMES[type].toLowerCase() + '. Walk it, then tap again to stop.'); refresh();
+  }
+  function endLine() {
+    if (!rec) return;
+    if (rec.pts.length < 2) { data.lines = data.lines.filter(l => l !== rec); say('That line had too few points, so it was dropped.', true); }
+    else say(NAMES[rec.type] + ' saved: ' + Math.round(len(rec.pts)) + ' m.');
+    rec = null; save(); refresh();
+  }
+
+  function refresh() {
+    const on = watch != null;
+    $('gpsBtn').textContent = on ? 'Stop GPS' : 'Start GPS'; $('gpsBtn').className = on ? 'alt' : '';
+    if (!on) { $('acc').textContent = 'GPS is off'; $('accNote').textContent = 'Tap Start GPS'; $('dot').className = 'dot'; }
+    $('teeCard').hidden = !on && !hasTee(); $('walkCard').hidden = !hasTee(); $('markCard').hidden = !hasTee();
+    $('teeBtn').textContent = hasTee() ? 'Mark the tee again' : 'Mark tee here'; $('teeBtn').disabled = !on;
+    $('flightBtn').textContent = rec && rec.type === 'flight' ? 'Stop flight path' : 'Flight path'; $('flightBtn').className = rec && rec.type === 'flight' ? 'rec' : '';
+    $('obBtn').textContent = rec && rec.type === 'ob' ? 'Stop OB line' : 'OB line'; $('obBtn').className = rec && rec.type === 'ob' ? 'rec' : '';
+    for (const b of document.querySelectorAll('[data-mark],#flightBtn,#obBtn')) b.disabled = !on;
+    const rows = [], count = {};
+    for (const s of data.spots) count[s.type] = (count[s.type] || 0) + 1;
+    for (const l of data.lines) rows.push([NAMES[l.type] + (l === rec ? ' (recording)' : ''), Math.round(len(l.pts)) + ' m, ' + l.pts.length + ' points']);
+    for (const [t, n] of Object.entries(count)) rows.push([NAMES[t] + (n > 1 ? 's' : ''), t === 'tee' || t === 'basket' ? 'marked' : String(n)]);
+    $('list').innerHTML = rows.map(r => `<li><span>${r[0]}</span><span>${r[1]}</span></li>`).join('');
+    $('listCard').hidden = !rows.length; $('save').disabled = !data.spots.length && !data.lines.some(l => l.pts.length > 1);
+  }
+
+  const esc = s => s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   function gpx() {
-    const trk = pts.map(p => `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"><time>${new Date(p.t).toISOString()}</time></trkpt>`).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Basket Weaver trail recorder" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>Flight path</name>\n    <trkseg>\n${trk}\n    </trkseg>\n  </trk>\n</gpx>\n`;
+    const ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"`, tm = p => `<time>${new Date(p.t).toISOString()}</time>`;
+    const wpt = data.spots.map(s => `  <wpt ${ll(s)}>${tm(s)}<name>${esc(NAMES[s.type])}</name><type>${s.type}</type></wpt>`).join('\n');
+    const trk = data.lines.filter(l => l.pts.length > 1).map(l => `  <trk>\n    <name>${esc(NAMES[l.type])}</name>\n    <type>${l.type}</type>\n    <trkseg>\n${l.pts.map(p => `      <trkpt ${ll(p)}>${tm(p)}</trkpt>`).join('\n')}\n    </trkseg>\n  </trk>`).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Basket Weaver survey recorder" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n${trk}\n</gpx>\n`;
   }
-  async function stop() {
-    halt();
-    if (pts.length < 2) { say('Too few points recorded. Walk further and try again.', true); return; }
-    const d = new Date(), z = n => String(n).padStart(2, '0'), name = `trail-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.gpx`;
+  async function saveFile() {
+    if (rec) endLine();
+    const d = new Date(), z = n => String(n).padStart(2, '0'), name = `survey-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.gpx`;
     const file = new File([gpx()], name, { type: 'application/gpx+xml' });
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Flight path' }); say('Shared ' + name + '.'); try { localStorage.removeItem(KEY); } catch (e) {} return; } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Start to record again.'); return; } }
+    const done = () => { say('Saved ' + name + '. Tap Discard to start the next hole.'); };
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hole survey' }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Save again when ready.'); return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Saved ' + name + '.'); try { localStorage.removeItem(KEY); } catch (e) {}
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); done();
   }
-  $('start').onclick = start; $('stop').onclick = stop;
-  $('discard').onclick = () => { halt(); pts = []; t0 = 0; try { localStorage.removeItem(KEY); } catch (e) {} show(); say('Discarded.'); };
+  function undo() {
+    if (rec) { data.lines = data.lines.filter(l => l !== rec); rec = null; }
+    else { const all = [...data.spots.map(s => ({ s, t: s.t })), ...data.lines.map(l => ({ l, t: l.pts.length ? l.pts[0].t : 0 }))].sort((a, b) => b.t - a.t)[0];
+      if (!all) return; if (all.s) data.spots = data.spots.filter(s => s !== all.s); else data.lines = data.lines.filter(l => l !== all.l); }
+    save(); say('Removed the last item.'); refresh();
+  }
+
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.spots) && Array.isArray(o.lines)) { data = o; if (data.lines.length && data.lines[data.lines.length - 1].open) rec = null; } } catch (e) {}
+  $('gpsBtn').onclick = () => { if (watch != null) { if (rec) endLine(); stopGps(); refresh(); say('GPS stopped. Your marks are kept.'); } else startGps(); };
+  $('teeBtn').onclick = () => mark('tee');
+  $('flightBtn').onclick = () => toggleLine('flight'); $('obBtn').onclick = () => toggleLine('ob');
+  for (const b of document.querySelectorAll('[data-mark]')) b.onclick = () => mark(b.dataset.mark);
+  $('save').onclick = saveFile; $('undo').onclick = undo;
+  $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; rec = null; data = { spots: [], lines: [] }; save(); say('Discarded.'); refresh(); };
+  refresh();
+  if (data.spots.length || data.lines.length) say('Your earlier marks are still here. Start the GPS to continue, or save them.');
 })();
 </script>
 </body>

@@ -7,7 +7,7 @@ then turn each hole into a printable tee sign from a shared, editable template.
 ## Files
 
 - `src/index.html` is the whole app: HTML, CSS and JavaScript in one file. Edit this.
-- `src/tracker.html` is a separate phone page that records one GPS trail (tee to basket) and saves it as a GPX file. `build.mjs` copies it to `docs/tracker.html`.
+- `src/tracker.html` is a separate phone page that records a GPS survey of one hole (tee as the anchor, then flight paths, OB lines, basket, trees, mandos, drop zones) and saves it as a GPX file (typed `<wpt>` and `<trk>`). `build.mjs` copies it to `docs/tracker.html`.
 - `src/vendor/` holds the fonts (Barlow, Barlow Condensed) and jsPDF, loaded locally so `src/index.html` also runs offline.
 - `src/vendor/swish-qr.svg` is the Swish donation QR (number 123-133 49 37, message “Donation - BasketWeaver”). It was made once with Swish’s QR service: `curl -X POST https://mpc.getswish.net/qrg-swish/api/v1/prefilled -H "Content-Type: application/json" --data '{"format":"svg","payee":{"value":"1231334937","editable":false},"message":{"value":"Donation - BasketWeaver","editable":true},"border":0,"transparent":true}'`. `build.mjs` embeds it in the Stötta oss dialog.
 - `build.mjs` builds `docs/index.html`, a single self-contained file with the fonts and jsPDF embedded. Run `node build.mjs` (no npm install needed).
@@ -40,7 +40,7 @@ If Playwright is available, a headless check of `docs/index.html` with network b
 9. **Course map.** `S.mode` is `map`, `course` or `sign`. In `course` mode `curHole()` returns `cm()`, a hole-shaped object (`elements`, `bg`) stored in `S.course.cmap`, so the normal tools, undo and image calibration work on it. It holds the course image and the facilities (the `FACILITIES` types). `S.course.show` says which hole elements to draw on top (`courseOverlaySVG`, `overlayEls`). Holes keep their own coordinates; `hole.cpos` places a hole on the course map (the Move holes tool). A hole with no image of its own shows the course image through `effBg(h)`/`effSrc(h)` (shifted by `cpos`); `hole.noBg` turns that off. Use `effBg`/`effSrc`, not `h.bg`, wherever an image is drawn.
 10. **Map rendering and interaction.** `draw()` renders the editor map; `elementsSVG()` handles layering. Pointer handling covers pan, pinch zoom, moving, vertex editing and drawing.
 11. **Panels.** `renderSide()` (map mode), `renderCourseSide()` (course mode) and `renderSignSide()` (sign mode, with "This hole" and "Template editor" tabs). Panel inputs use `data-k` (element props), `data-hf` (hole fields), `data-bg`, `data-sg` (sign framing), `data-tp`, `data-tl`, `data-tc` (template).
-12. **GPS trail import.** `importGpxFlight()` reads a GPX file, converts it to local meters, simplifies it (`simplifyPts`), fits it from the tee to the basket by rotation and scale, and adds it as a `flight` element.
+12. **GPS survey import.** `importGpxFlight()` reads a GPX file from tracker.html (waypoints and tracks with a `<type>`; an untyped track is a flight path), converts it to local meters from the tee, simplifies lines (`simplifyPts`), fits it onto the hole’s own tee and basket by rotation and scale (or places it at true scale, north up, on an empty hole), and adds tee, basket, flight, ob, tree, mando and dz elements.
 13. **Export and import.** `saveFile()` (browser download in the standalone file), PNG and PDF export through a canvas, `saveProject()`/`openProject()`, `handleImportFile()`.
 
 ## Rules

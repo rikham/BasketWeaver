@@ -73,14 +73,19 @@ Each hole shows the course image if there is one. In the **Aerial image** card y
 - **No image** to show nothing behind this hole.
 - **Use course image** to go back to the course image.
 
-### Flight path from a phone (GPS)
+### Survey a hole with your phone (GPS)
 
-1. Open `tracker.html` on your phone (it is published next to the app).
-2. Stand on the tee, tap **Start at tee**, walk to the basket and tap **Stop at basket and save**. Keep the screen on while you walk.
-3. Move the saved `.gpx` file to your computer.
-4. In the app, open the hole, click **Add GPS trail** in the **Flight path from GPS** card and pick the file. The trail is fitted from the hole’s tee to its basket and becomes an editable flight path.
+1. Open `tracker.html` on your phone (it is published next to the app) and tap **Start GPS**. Wait until the dot is green.
+2. Stand on the tee pad and tap **Mark tee here**. The tee is the anchor point for everything else on the hole.
+3. Record what you like, in any order:
+   - **Flight path** or **OB line**: tap to start, walk the line, tap again to stop. Record as many lines as you want.
+   - **Basket**, **Tree**, **Mando** and **Drop zone**: stand on the spot and tap. Marking the basket while a flight path is recording ends the path there.
+4. Tap **Save GPX file**. Use **Undo last** for mistakes. Tap **Discard everything** before the next hole.
+5. Move the `.gpx` file to your computer. In the app, open the hole, click **Add GPS survey** in the **Survey from GPS** card and pick the file. Everything becomes normal, editable elements.
 
-The tracker needs location permission and a secure (https) page. One trail per file.
+If the hole already has a tee and a basket, the survey is turned and scaled so its tee and basket land on them, and they are not duplicated. On an empty hole the tee, basket and the rest are added at their true scale with north up. Older files with a single trail still work and become a flight path.
+
+The tracker needs location permission and a secure (https) page. Your marks are kept on the phone until you discard them.
 
 ## The Course tab
 
