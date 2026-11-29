@@ -9,6 +9,7 @@ then turn each hole into a printable tee sign from a shared, editable template.
 - `src/index.html` is the whole app: HTML, CSS and JavaScript in one file. Edit this.
 - `src/tracker.html` is a separate phone page that records one GPS trail (tee to basket) and saves it as a GPX file. `build.mjs` copies it to `docs/tracker.html`.
 - `src/vendor/` holds the fonts (Barlow, Barlow Condensed) and jsPDF, loaded locally so `src/index.html` also runs offline.
+- `src/vendor/swish-qr.svg` is the Swish donation QR (number 123-133 49 37, message “Donation - BasketWeaver”). It was made once with Swish’s QR service: `curl -X POST https://mpc.getswish.net/qrg-swish/api/v1/prefilled -H "Content-Type: application/json" --data '{"format":"svg","payee":{"value":"1231334937","editable":false},"message":{"value":"Donation - BasketWeaver","editable":true},"border":0,"transparent":true}'`. `build.mjs` embeds it in the Stötta oss dialog.
 - `build.mjs` builds `docs/index.html`, a single self-contained file with the fonts and jsPDF embedded. Run `node build.mjs` (no npm install needed).
 - `docs/index.html` is the built app. It is what users download, and what GitHub Pages serves. Never edit it by hand; rebuild it.
 

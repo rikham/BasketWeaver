@@ -24,6 +24,11 @@ if (!html.includes(pdfTag)) throw new Error('jsPDF script tag not found in src/i
 const pdf = readFileSync(join(src, 'vendor', 'jspdf.umd.min.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 html = html.replace(pdfTag, () => `<script>/* jsPDF 2.5.1, MIT licence */\n${pdf}\n</script>`);
 
+// Inline the Swish QR image (generated once with Swish’s own QR service).
+const qrTag = 'src="vendor/swish-qr.svg"';
+if (!html.includes(qrTag)) throw new Error('Swish QR image tag not found in src/index.html');
+html = html.replace(qrTag, () => 'src="data:image/svg+xml;base64,' + readFileSync(join(src, 'vendor', 'swish-qr.svg')).toString('base64') + '"');
+
 // Nothing may load from the network in the built file.
 const external = html.match(/(?:src|href)="https?:\/\/[^"]+"/);
 if (external) throw new Error('Built file still loads from the internet: ' + external[0]);

@@ -73,6 +73,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .donate::backdrop{background:rgba(0,0,0,.5)}
 .donate h2{margin:0 0 .4rem;font-size:1.15rem}
 .donate p{margin:0 0 .8rem;color:var(--muted)}
+.donate img{display:block;box-sizing:content-box;width:min(100%,240px);height:auto;margin:0 auto .3rem;padding:10px;background:#fff;border-radius:10px}
+.donate .qrcap{margin:0 0 .8rem;text-align:center;font-size:.85rem}
 .donate .btnrow{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
 
 .stage{position:relative;min-height:0;overflow:hidden;background:var(--grass)}
@@ -221,6 +223,8 @@ button,input,select,textarea{font:inherit;color:inherit}
   <dialog class="donate" id="donateDlg" aria-labelledby="donateTitle">
     <h2 id="donateTitle">Stötta oss</h2>
     <p>Tycker du om appen? Swisha en frivillig donation till vår ideella förening för att stötta driften och banunderhållet.</p>
+    <img src="vendor/swish-qr.svg" alt="Swish QR-kod till Downlake discgolf, 123-133 49 37, meddelande: Donation - BasketWeaver">
+    <p class="qrcap">Downlake discgolf · 123-133 49 37</p>
     <div class="btnrow">
       <a class="btn" id="donateSwish" href="swish://payment?data=%7B%22version%22%3A1%2C%22payee%22%3A%7B%22value%22%3A%221231334937%22%2C%22editable%22%3Afalse%7D%2C%22message%22%3A%7B%22value%22%3A%22Donation%20-%20BasketWeaver%22%2C%22editable%22%3Atrue%7D%7D">Öppna Swish</a>
       <button type="button" class="btn" id="donateCopy">Kopiera nummer</button>
