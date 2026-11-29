@@ -57,6 +57,10 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 
 Pan by dragging empty ground (or Space and drag). Zoom with the scroll wheel or by pinching. The buttons on the right zoom and fit the hole to the screen. **Delete** removes the selected item.
 
+**Hole number badge.** The number next to a tee on the map can be dragged to a better spot. Reset it from the tee’s panel. On the Course tab you can drag the numbers too; those positions are kept separately for the course map.
+
+**Layer order.** Each type has its own place in the stack (areas at the back, then lines, then points). To change that for one item, select it and use **Bring to front** or **Send to back** in the panel. **Normal** puts it back. Paths, roads and creeks are always drawn under everything else.
+
 ### Hole details
 
 In the panel: hole number (short text such as `5b` works), par, name, distance and notes. Leave distance blank to use the length of the main flight path. Alternate lines (dashed) are not counted.
@@ -84,6 +88,7 @@ Shows every hole over the course image.
 
 - **Course image** card: add, replace, move and set the scale of the image. Every hole uses it as its background unless it has its own.
 - **Move holes** tool (G): drag a hole to place it on the image. This only moves the hole on the course map.
+- **Map frame** (tool Z): the course map export works like a sign. Add a frame, then resize it by dragging its white corner handles, rotate it with the slider and move it (drag with the Move frame tool). The PNG shows only what is inside the yellow frame, turned so the frame is upright, with a small compass rose in the bottom-left corner pointing north (the top of the course map). **Fit to course** frames everything, **Use current view** takes what is on screen, **Remove** goes back to exporting everything.
 - **Facilities**: toilet, trash bin, parking, information, bench, shelter, drinking water, first aid, start area, entrance and practice basket. Pick one in the toolbar and click the map. Set size, color and a label in the panel. You can also draw trees, paths and roads, hazard areas and text notes on the course map.
 - **Show from the holes**: choose what to show from the holes: hole numbers, tees, baskets, basket circles, flight paths and their lengths, fairway corridors, and other element types.
 - **Save course map as PNG** in the top bar exports the course map.
