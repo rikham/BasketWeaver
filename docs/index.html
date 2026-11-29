@@ -1004,12 +1004,13 @@ registerType({
   type: 'ob', label: 'OB line', key: 'o', kind: 'line',
   icon: '<path d="M3 18 21 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 3"/>',
   hint: 'Click along the OB line. Double-click or press Finish to end.',
-  defaults: { label: 'OB', color: '#e5484d', closed: false, curved: false, ticks: 'none', tickSpacing: 8 },
+  defaults: { label: 'OB', color: '#e5484d', closed: false, curved: false, ticks: 'none', tickSpacing: 8, arrows: 'none' },
   fields: [
     { key: 'label', label: 'Label', type: 'text' },
     { key: 'color', label: 'Color', type: 'swatch', options: ['#e5484d', '#ffffff', '#f2c230', '#1b1b1b', '#7a4a1f'] },
     { key: 'ticks', label: 'Tick marks', type: 'select', options: [['none', 'None'], ['left', 'On the left side'], ['right', 'On the right side']], rerender: true },
     { key: 'tickSpacing', label: 'Tick spacing (m)', type: 'number', min: 2, max: 50, step: 1, showIf: p => p.ticks !== 'none', remember: true },
+    { key: 'arrows', label: 'Arrows (line continues)', type: 'select', options: [['none', 'None'], ['end', 'At the end'], ['start', 'At the start'], ['both', 'At both ends']] },
     { key: 'closed', label: 'Close into a loop', type: 'checkbox' },
     { key: 'curved', label: 'Smooth curve', type: 'checkbox' },
   ],
@@ -1024,6 +1025,15 @@ registerType({
       let t = '';
       for (let dd = sp / 2; dd < L; dd += sp) { const q = pointAtLen(smp, dd); t += `M${f3(q.pt[0])} ${f3(q.pt[1])}l${f3(Math.sin(q.ang) * sg * tl)} ${f3(-Math.cos(q.ang) * sg * tl)}`; }
       if (t) s += `<path d="${t}" stroke="${col}" stroke-width="${f3(2.6 * k)}" stroke-linecap="round"/>`;
+    }
+    if (p.arrows && p.arrows !== 'none' && !sh.closed && smp.length > 1) {
+      const head = (pt, ang) => {
+        const hl = 16 * k, hw = 8 * k, c = Math.cos(ang), n = Math.sin(ang), bx = pt[0] - c * hl, by = pt[1] - n * hl;
+        return `<path d="M${f3(pt[0])} ${f3(pt[1])}L${f3(bx - n * hw)} ${f3(by + c * hw)}L${f3(bx + n * hw)} ${f3(by - c * hw)}Z" fill="${col}" stroke="${col}" stroke-width="${f3(1.5 * k)}" stroke-linejoin="round"/>`;
+      };
+      const a = smp[smp.length - 2], b = smp[smp.length - 1], c0 = smp[1], c1 = smp[0];
+      if (p.arrows === 'end' || p.arrows === 'both') s += head(b, Math.atan2(b[1] - a[1], b[0] - a[0]));
+      if (p.arrows === 'start' || p.arrows === 'both') s += head(c1, Math.atan2(c1[1] - c0[1], c1[0] - c0[0]));
     }
     if (p.label && (!tm || tm.obLabel)) { const m = pointAtLen(smp, L / 2); s += txt(m.pt[0] - Math.sin(m.ang) * 12 * k, m.pt[1] + Math.cos(m.ang) * 12 * k, p.label, k, { size: 12, fill: col === '#1b1b1b' ? '#fff' : col }); }
     return s;

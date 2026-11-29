@@ -49,7 +49,7 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 | Drop zone (D) | A drop zone marker. |
 | Direction arrow (A) | For example the way to the next tee. |
 | Tree (R) | Click to drop many trees. Esc when done. |
-| OB line (O) | Out of bounds, with tick marks. Double-click to finish. |
+| OB line (O) | Out of bounds, with tick marks. Add arrows at the start, the end or both to show that the line continues. Double-click to finish. |
 | Path, road or creek (P) | A line drawn under everything else. Pick the blue color for a creek. |
 | Water (Q) | A pond or lake: click around it and close the shape. |
 | Hazard area (H) | An area such as water. Click the first point or press Finish to close it. |
