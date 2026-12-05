@@ -42,6 +42,7 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 | Tool | Use it for |
 | --- | --- |
 | Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Double-click a white dot to remove it. |
+| Measure distance (2) | Click points along the way you want to measure; the length of each step and the total show on the map and in the panel. Double-click to finish, then click to start a new measurement. Esc clears it. It works on holes and on the course map, and adds nothing to the map: it is never saved or exported. |
 | Tee pad (T) | A tee. Set its direction, color and label in the panel. |
 | Basket (B) | A basket with a 10 m circle. A second circle is optional. |
 | Flight path (F) | The line from tee to basket. Points snap to the tee and basket, and the ends follow them when you move the tee or basket. Untick “Follow the tee and basket when they move” in the panel, or drag an end away, to disconnect it. Shows length and an optional fairway corridor. |
@@ -94,6 +95,7 @@ Shows every hole over the course image.
 - **Course image** card: add, replace, move and set the scale of the image. Every hole uses it as its background unless it has its own.
 - **Move holes** tool (G): drag a hole to place it on the image. This only moves the hole on the course map.
 - **Map frame** (tool Z): the course map export works like a sign. Add a frame, then resize it by dragging its white corner handles, rotate it with the slider and move it (drag with the Move frame tool). The PNG shows only what is inside the yellow frame, turned so the frame is upright, with a compass rose pointing north (the top of the course map). The compass starts in the bottom-left corner; drag it to move it, drag the dot on its edge to resize it, or untick **Compass rose** to remove it. **Fit to course** frames everything, **Use current view** takes what is on screen, **Remove** goes back to exporting everything.
+- **Scale bar** (tool 1): click the map to place one. Set its length in your units (m or ft), direction, size and color in the panel, and drag it to move it. It is saved in the PNG. If the course map has no scale bar, the PNG gets a small automatic one in the bottom-left corner instead.
 - **Facilities**: toilet, trash bin, parking, information, bench, shelter, drinking water, first aid, start area, entrance and practice basket. Pick one in the toolbar and click the map. Set size, color and a label in the panel. You can also draw trees, paths and roads, hazard areas and text notes on the course map.
 - **Show from the holes**: choose what to show from the holes: hole numbers, tees, baskets, basket circles, flight paths and their lengths, fairway corridors, and other element types.
 - **Save course map as PNG** in the top bar exports the course map.

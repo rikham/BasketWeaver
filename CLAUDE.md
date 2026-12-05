@@ -31,6 +31,8 @@ If Playwright is available, a headless check of `docs/index.html` with network b
    - Renders work in world meters. `ctx.k` converts screen pixels to meters, so `12 * k` means 12 px.
    - `ctx.theme` is set on signs (from the template). Use `th(ctx, key, value, default)` so elements left at their default color take the template color.
    - A flight path whose first point sits on a tee (or last point on a basket) follows it when it is dragged (`linkedEnds()`); the flight field `linked` turns this off. The link is simply that the points coincide, so dragging an end away breaks it and snapping it back restores it.
+   - The `scalebar` type (course only, key `1`) draws a true-length bar from `scaleBarShape()`. When the course map has none, the PNG export adds an automatic one (`scaleBarSVG`) in the bottom-left corner.
+   - The measure tool (`MEASURE_TOOL`, key `2`) is not an element type. Its points live in `S.measure` (never saved or exported, tied to the hole or course map they were drawn on) and are drawn in `draw()`; clicks go through `measureClick()`.
    - Type ids must be unique across `registerType` calls and `FACILITIES` (the course facility `water` is drinking water; the body-of-water tool is `lake`).
 4. **State.** `S` holds the app state: holes, current hole, selection, tool, view, mode (`map` | `sign`). Holes are sanitized on load (`sanitizeHole`, `sanitizeEl`). Hole numbers are short strings like `5b`.
 5. **Undo/redo**, per hole, as JSON snapshots.

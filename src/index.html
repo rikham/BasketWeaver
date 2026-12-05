@@ -890,7 +890,7 @@ const S = {
   holes: [], curId: null, selId: null,
   tool: 'select', draft: null, hover: null, calib: [],
   view: { tx: 0, ty: 0, s: 5 },
-  readOnly: false, source: 'local', localBg: {}, holeSponsor: {}, hist: {}, mode: 'map', logoData: null,
+  readOnly: false, source: 'local', localBg: {}, holeSponsor: {}, hist: {}, mode: 'map', logoData: null, measure: { pts: [], done: false, hole: null },
 };
 const CM_ID = '__course';
 /* The course map is edited like a hole: cm() is a hole-shaped object (elements, bg) saved inside the course record. */
@@ -1413,8 +1413,7 @@ function renderSignSide() {
   </section>`;
   html += `<section class="card"><h2>Map and symbols</h2>
     ${sel('data-tp="rotation"', 'Map direction', [['auto', 'Tee at bottom, basket at top'], ['north', 'North up']], T.rotation)}
-    ${tchk('flightDash', 'Dashed flight line')}${tchk('showArrow', 'Arrowhead on flight line')}${tchk('showLengths', 'Show line lengths')}${tchk('showRingLabel', 'Label circles')}${tchk('showObLabels', 'Label OB lines')}${tchk('showAerial', 'Show aerial image')}${tchk('showCompass', 'Compass rose')}
-    ${T.showAerial ? rng('data-tp="aerialOpacity"', 'Aerial image strength', 0, 1, .05, T.aerialOpacity, TP_FMT.aerialOpacity) : ''}
+    ${tchk('flightDash', 'Dashed flight line')}${tchk('showArrow', 'Arrowhead on flight line')}${tchk('showLengths', 'Show line lengths')}${tchk('showRingLabel', 'Label circles')}${tchk('showObLabels', 'Label OB lines')}${tchk('showAerial', 'Show aerial image')}${tchk('showCompass', 'Compass rose')}    ${T.showAerial ? rng('data-tp="aerialOpacity"', 'Aerial image strength', 0, 1, .05, T.aerialOpacity, TP_FMT.aerialOpacity) : ''}
     ${rng('data-tp="labelScale"', 'Symbol and label size', .6, 4, .1, T.labelScale, TP_FMT.labelScale)}
   </section>`;
   side.innerHTML = html;
@@ -1924,6 +1923,39 @@ function compassSVG(cx, cy, r, rot, k, edit) {
   const nl = rotPt(0, -r * 1.35, rot);
   return `<g pointer-events="none"><circle ${edit ? 'data-fc="1" pointer-events="all" style="cursor:move" ' : ''}cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r * 1.12)}" fill="rgba(255,255,255,.82)" stroke="#1d4a37" stroke-width="${f3(1.2 * k)}"/><path d="M${n}L${pt(rot + 90, r * .22)}L${so}L${pt(rot + 270, r * .22)}Z" fill="#fff" stroke="#1d4a37" stroke-width="${f3(1 * k)}" stroke-linejoin="round"/><path d="M${n}L${pt(rot + 90, r * .22)}L${f3(cx)} ${f3(cy)}L${pt(rot + 270, r * .22)}Z" fill="#c0392b"/>${txt(cx + nl[0], cy + nl[1], 'N', k, { size: Math.max(9, r / k * .42), fill: '#1d4a37', weight: 700 })}</g>`;
 }
+/* Small scale bar for the course map image, bottom left. If the compass sits there, the bar moves to its right.
+   (bx, by, bw, bh) is the exported area in world meters; avoid is the compass as {cx, cy, r}. */
+function scaleBarSVG(bx, by, bw, bh, k, avoid) {
+  const per = toUnits(bw * .16), p10 = Math.pow(10, Math.floor(Math.log10(per)));
+  const nice = [5, 2, 1].map(m => m * p10).find(v => v <= per) || p10, len = fromUnits(nice), m = 14 * k;
+  let x = bx + m; const y = by + bh - m;
+  if (avoid) { const r = avoid.r * 1.4; if (x < avoid.cx + r && x + len > avoid.cx - r && y > avoid.cy - r) x = avoid.cx + r + 10 * k; }
+  return `<g pointer-events="none">${scaleBarShape(x + len / 2, y, len, nice + ' ' + S.course.units, k)}</g>`;
+}
+/* The scale bar drawing: len meters long, centered on (x, y), turned by angle degrees, with its label above. */
+function scaleBarShape(x, y, len, label, k, o = {}) {
+  const h = len / 2, w = clamp(num(o.size, 1), .4, 4), d = `M${f3(-h)} ${f3(-7 * k * w)}V0H${f3(h)}V${f3(-7 * k * w)}`, c = safeColor(o.color, '#ffffff');
+  return `<g transform="translate(${f3(x)} ${f3(y)}) rotate(${num(o.angle, 0)})"><path d="${d}" fill="none" stroke="rgba(12,22,16,.78)" stroke-width="${f3(5 * k * w)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${f3(2 * k * w)}" stroke-linejoin="round"/>${txt(0, -17 * k * w, label, k, { size: 13 * w, fill: c })}</g>`;
+}
+/* A scale bar placed on the course map: a true length in the course units, movable and rotatable. When the course map has one,
+   the export does not add its automatic corner bar. */
+registerType({
+  type: 'scalebar', label: 'Scale bar', key: '1', kind: 'point', scope: 'course',
+  icon: '<path d="M3 15V9M12 15V9M21 15V9M3 12h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  hint: 'Click to place a scale bar, then set its length and direction in the panel.',
+  defaults: { len: 100, angle: 0, size: 1, color: '#ffffff' },
+  fields: [
+    { key: 'len', label: 'Length', type: 'number', min: 1, max: 100000, step: 1 },
+    { key: 'angle', label: 'Direction', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+    { key: 'size', label: 'Size', type: 'range', min: .4, max: 4, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#1b1b1b', '#5ec8ff'] },
+  ],
+  hitRadius: (el, { k }) => fromUnits(clamp(num(props(el).len, 100), 1, 100000)) / 2 + 12 * k,
+  render(el, ctx) {
+    const p = props(el), len = clamp(num(p.len, 100), 1, 100000), [x, y] = el.pts[0];
+    return scaleBarShape(x, y, fromUnits(len), +len.toFixed(2) + ' ' + S.course.units, ctx.k, p);
+  },
+});
 function areaSVG(k) {
   const f = cm().frame; if (!f) return '';
   const b = boundsOf(cm().elements.concat(...S.holes.map(overlayEls)), cm().bg, true) || { x0: -100, y0: -100, x1: 100, y1: 100 };
@@ -1981,6 +2013,13 @@ function draw() {
       const first = i === 0 && def.kind === 'area' && S.draft.pts.length >= 3;
       ui += `<circle cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3((first ? 8 : 4.5) * k)}" fill="${first ? 'none' : '#fff'}" stroke="${first ? '#f2c230' : '#1d4a37'}" stroke-width="${f3(2 * k)}"/>`;
     });
+  }
+  if (measureOn()) {
+    const m = S.measure, pts = m.done || !S.hover ? m.pts : [...m.pts, snapPt(S.hover)], total = measureLen(pts);
+    ui += `<path d="M${pts.map(p => f3(p[0]) + ' ' + f3(p[1])).join('L')}" fill="none" stroke="rgba(12,22,16,.7)" stroke-width="${f3(5 * k)}" stroke-linejoin="round" stroke-linecap="round"/><path d="M${pts.map(p => f3(p[0]) + ' ' + f3(p[1])).join('L')}" fill="none" stroke="#f2c230" stroke-width="${f3(2.5 * k)}" stroke-dasharray="${f3(6 * k)} ${f3(4 * k)}" stroke-linejoin="round"/>`;
+    for (const p of m.pts) ui += `<circle cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3(4.5 * k)}" fill="#f2c230" stroke="#1b1b1b" stroke-width="${f3(1.5 * k)}"/>`;
+    if (pts.length > 2) for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (dist(a, b) * S.view.s > 40) ui += txt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 11 * k, fmtD(dist(a, b)), k, { size: 11, fill: '#f6e7a8' }); }
+    if (pts.length > 1) { const e = pts[pts.length - 1]; ui += txt(e[0], e[1] - 18 * k, fmtD(total), k, { size: 14, fill: '#f2c230', weight: 700 }); }
   }
   if (S.tool === 'calib' && S.calib.length) {
     const [a, b] = [S.calib[0], S.calib[1] || S.hover];
@@ -2110,7 +2149,7 @@ svg.addEventListener('pointermove', e => {
     S.view = { s, tx: mid.x - gesture.w0[0] * s, ty: mid.y - gesture.w0[1] * s }; render(); return;
   }
   S.hover = wp;
-  if (!gesture) { if (S.draft || (S.tool === 'calib' && S.calib.length === 1)) render(); return; }
+  if (!gesture) { if (S.draft || (S.tool === 'calib' && S.calib.length === 1) || (measureOn() && !S.measure.done)) render(); return; }
   const g = gesture, h = curHole();
   if (g.type === 'maybe' && Math.hypot(sp.x - g.sx, sp.y - g.sy) > 5) { g.type = 'pan'; svg.classList.add('panning'); }
   if (g.type === 'pan') { S.view.tx = g.tx + (sp.x - g.sx); S.view.ty = g.ty + (sp.y - g.sy); render(); return; }
@@ -2178,13 +2217,15 @@ function endPointer(e, cancelled) {
 svg.addEventListener('pointerup', e => endPointer(e, false));
 svg.addEventListener('pointercancel', e => endPointer(e, true));
 svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(screenPt(e), Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive: false });
-svg.addEventListener('pointerleave', () => { if (!gesture) { S.hover = null; if (S.draft) render(); } });
+svg.addEventListener('pointerleave', () => { if (!gesture) { S.hover = null; if (S.draft || measureOn()) render(); } });
 svg.addEventListener('dblclick', e => e.preventDefault());
 
 function handleClick(wp, sp) {
   const h = curHole();
   if (S.tool === 'select') { if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
-  if (!h || S.readOnly) return;
+  if (!h) return;
+  if (S.tool === 'measure') { measureClick(wp, sp, h); return; }
+  if (S.readOnly) return;
   if (S.tool === 'calib') {
     if (S.calib.length >= 2) S.calib = [];
     S.calib.push(wp); renderHint(); renderSide(true); render(); return;
@@ -2220,6 +2261,25 @@ function finishDraft() {
   renderSide(true); renderHolesList(); render();
 }
 function cancelDraft() { S.draft = null; renderHint(); render(); }
+/* Measure distance: a throwaway polyline for reading lengths off the map. It adds no elements and is never saved or exported.
+   Click to add points, double-click to finish, click again to start a new one. */
+let lastMClick = null;
+const measureOn = () => S.tool === 'measure' && S.measure.pts.length && S.measure.hole === (curHole() || {}).id;
+const measureLen = pts => pts.reduce((s, p, i) => i ? s + dist(pts[i - 1], p) : 0, 0);
+const fmtD = m => { const u = toUnits(m); return (u < 10 ? u.toFixed(1) : String(Math.round(u))) + ' ' + S.course.units; };
+function measureClick(wp, sp, h) {
+  const m = S.measure, now = performance.now(), p = snapPt(wp);
+  if (m.hole !== h.id || m.done) { m.pts = []; m.done = false; m.hole = h.id; lastMClick = null; }
+  if (m.pts.length && lastMClick && now - lastMClick.t < 380 && Math.hypot(sp.x - lastMClick.x, sp.y - lastMClick.y) < 10) { m.done = true; lastMClick = null; }
+  else { m.pts.push(p); lastMClick = { t: now, x: sp.x, y: sp.y }; }
+  renderSide(true); render();
+}
+function clearMeasure() { S.measure.pts = []; S.measure.done = false; lastMClick = null; renderSide(true); render(); }
+function measureCardHTML() {
+  if (S.tool !== 'measure') return '';
+  const on = measureOn(), pts = on ? S.measure.pts : [];
+  return `<section class="card"><div class="card-head"><h2>Measure distance</h2>${pts.length ? '<button class="btn small" data-act="measureclear">Clear</button>' : ''}</div><p class="meta">Click points along the way you want to measure. Double-click to finish, then click to start a new one. Esc clears. Nothing is added to the map.</p>${pts.length > 1 ? `<p><b>${esc(fmtD(measureLen(pts)))}</b> in ${pts.length - 1} step${pts.length > 2 ? 's' : ''}</p>` : ''}</section>`;
+}
 function orderHTML(el, ro) {
   if (ro) return '';
   const z = zOf(el), moved = el.type === 'tee' && (num(el.props.numDx, 0) || num(el.props.numDy, 0));
@@ -2252,6 +2312,7 @@ function setTool(t) {
    UI panels
    ============================================================ */
 const SELECT_TOOL = { type: 'select', label: 'Select and move', key: 'v', icon: '<path d="M6 3.5 18.5 12l-5.6 1.2L10 19z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' };
+const MEASURE_TOOL = { type: 'measure', label: 'Measure distance', key: '2', hint: 'Click points to measure a distance. Nothing is added to the map.', icon: '<path d="M3 16 16 3l5 5L8 21z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 12.5l2 2M10.5 9.5l1.5 1.5M13.5 6.5l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' };
 const MOVEHOLE_TOOL = { type: 'movehole', label: 'Move holes', key: 'g', hint: 'Drag a hole to place it on the course image.', icon: '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' };
 const AREA_TOOL = { type: 'area', label: 'Map frame', key: 'z', hint: 'Drag the map frame to choose what the course map export shows.', icon: '<path d="M7 3v14h14M3 7h14v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' };
 function renderToolbar() {
@@ -2259,7 +2320,7 @@ function renderToolbar() {
   if (S.readOnly) { tb.hidden = true; return; }
   tb.hidden = false;
   const btn = t => `<button class="tool ${S.tool === t.type ? 'on' : ''}" data-tool="${t.type}" title="${esc(t.label)} (${t.key.toUpperCase()})${t.hint ? '. ' + esc(t.hint) : ''}" aria-label="${esc(t.label)}" aria-pressed="${S.tool === t.type}"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg></button>`;
-  tb.innerHTML = btn(SELECT_TOOL) + (S.mode === 'course' ? btn(MOVEHOLE_TOOL) + btn(AREA_TOOL) : '') + '<hr>' + typesFor(S.mode).map(btn).join('');
+  tb.innerHTML = btn(SELECT_TOOL) + btn(MEASURE_TOOL) + (S.mode === 'course' ? btn(MOVEHOLE_TOOL) + btn(AREA_TOOL) : '') + '<hr>' + typesFor(S.mode).map(btn).join('');
 }
 function renderHint() {
   const el = $('#hint');
@@ -2316,7 +2377,7 @@ let delHoleArmed = 0;
 const SHOW_LABELS = { mando: 'Mandos', dz: 'Drop zones', arrow: 'Direction arrows', tree: 'Trees', ob: 'OB lines', path: 'Paths, roads and creeks', hazard: 'Hazard areas', note: 'Text notes' };
 function renderCourseSide() {
   const side = $('#side'), ro = S.readOnly, dis = ro ? 'disabled' : '', c = cm(), sh = cshow(), el = selEl();
-  let html = `<section class="card"><h2>Course map</h2><p class="meta">${S.holes.length === 1 ? '1 hole' : S.holes.length + ' holes'} on the map. Add a course image, drag each hole into place on it, then add toilets, parking and other facilities from the toolbar.</p></section>`;
+  let html = `<section class="card"><h2>Course map</h2><p class="meta">${S.holes.length === 1 ? '1 hole' : S.holes.length + ' holes'} on the map. Add a course image, drag each hole into place on it, then add toilets, parking and other facilities from the toolbar.</p></section>` + measureCardHTML();
   if (el) {
     const def = Types[el.type], p = props(el);
     html += `<section class="card"><div class="card-head"><h2>${esc(def ? def.label : el.type)}</h2>${ro ? '' : '<button class="btn small danger" data-act="delsel">Delete</button>'}</div><div class="fields" id="selFields">`;
@@ -2378,7 +2439,7 @@ function renderSide(force) {
     <div class="sign-num"><span>Hole</span><b id="signNum">${esc(h.number)}</b></div>
     <div class="sign-meta"><div><span>Par</span><b id="signPar">${h.par}</b></div><div><span>Distance</span><b id="signDist">${d == null ? '–' : fmt(d)}</b></div></div>
     <p class="sign-name" id="signName">${esc(h.name)}</p>
-  </section>`;
+  </section>` + measureCardHTML();
 
   const el = selEl();
   if (el) {
@@ -2503,6 +2564,7 @@ side.addEventListener('click', e => {
   else if (act === 'sponsorremove') { T.sponsorAssetId = null; T.sponsorLocal = false; T.showSponsor = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'logoremove') { T.logoAssetId = null; T.logoLocal = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'delsel') deleteSel();
+  else if (act === 'measureclear') clearMeasure();
   else if (act === 'numreset' && h && selEl()) { pushHist(h); const p = selEl().props; delete p.numDx; delete p.numDy; persist(h); renderSide(true); render(); }
   else if (act === 'areatool') { setTool(S.tool === 'area' ? 'select' : 'area'); renderSide(true); }
   else if (act === 'areafit') { const o = cm().frame; cm().frame = { ...fitFrame(o ? o.rot : 0, o ? o.w < o.h : false), ...(o ? { compass: o.compass, px: o.px, py: o.py, ps: o.ps } : {}) }; persist(cm()); renderSide(true); render(); }
@@ -2628,7 +2690,7 @@ document.addEventListener('keydown', e => {
   if (mod && key === 'y') { e.preventDefault(); redo(); return; }
   if (mod) return;
   if (S.mode === 'sign') return;
-  if (e.key === 'Escape') { if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
+  if (e.key === 'Escape') { if (measureOn()) clearMeasure(); else if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
   if (e.key === 'Enter' && S.draft) { finishDraft(); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.selId) { e.preventDefault(); deleteSel(); return; }
   if (S.readOnly) return;
@@ -2776,7 +2838,7 @@ $('#pngBtn').addEventListener('click', async () => {
   const src = effSrc(h), eb = effBg(h);
   if (src && eb) { try { const im = await loadImg(src); c.save(); c.beginPath(); c.rect(0, head, W, Hm); c.clip(); c.globalAlpha = eb.opacity; if (fr) { c.translate(W / 2, head + Hm / 2); c.rotate(fr.rot * Math.PI / 180); c.scale(sc, sc); c.translate(-fr.cx, -fr.cy); c.drawImage(im, eb.x, eb.y, eb.w, eb.w * eb.aspect); } else c.drawImage(im, (eb.x - bx) * sc, (eb.y - by) * sc + head, eb.w * sc, eb.w * eb.aspect * sc); c.restore(); } catch (e) { } }
   const k = isCm ? courseRefK() : 1 / sc, ctx = { k, hole: h, export: true };
-  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hm}" viewBox="${f3(bx)} ${f3(by)} ${f3(bw)} ${f3(bh)}"><defs>${defsHTML(k)}</defs>${fr ? `<g transform="rotate(${f3(fr.rot)} ${f3(fr.cx)} ${f3(fr.cy)})">` : ''}${isCm ? courseOverlaySVG(k, true) : ''}${elementsSVG(h.elements, ctx, null)}${fr ? '</g>' : ''}${fr && fr.compass ? compassSVG(bx + fr.px * bw, by + fr.py * bh, Math.min(bw, bh) * fr.ps, fr.rot, k) : ''}</svg>`;
+  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hm}" viewBox="${f3(bx)} ${f3(by)} ${f3(bw)} ${f3(bh)}"><defs>${defsHTML(k)}</defs>${fr ? `<g transform="rotate(${f3(fr.rot)} ${f3(fr.cx)} ${f3(fr.cy)})">` : ''}${isCm ? courseOverlaySVG(k, true) : ''}${elementsSVG(h.elements, ctx, null)}${fr ? '</g>' : ''}${fr && fr.compass ? compassSVG(bx + fr.px * bw, by + fr.py * bh, Math.min(bw, bh) * fr.ps, fr.rot, k) : ''}${isCm && !h.elements.some(e => e.type === 'scalebar') ? scaleBarSVG(bx, by, bw, bh, k, fr && fr.compass ? { cx: bx + fr.px * bw, cy: by + fr.py * bh, r: Math.min(bw, bh) * fr.ps } : null) : ''}</svg>`;
   try { const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr)); c.drawImage(im, 0, head); }
   catch (e) { setStatus('Couldn’t draw the hole image.'); return; }
   c.fillStyle = '#1d4a37'; c.fillRect(0, 0, W, head);
