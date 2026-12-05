@@ -75,12 +75,12 @@ Each hole shows the course image if there is one. In the **Aerial image** card y
 
 ### Survey a hole with your phone (GPS)
 
-1. Open `tracker.html` on your phone (it is published next to the app) and tap **Start GPS**. Wait until the dot is green.
+1. Open `tracker.html` on your phone (it is published next to the app). Type a name for the track, for example “Hole 5”, in **Name of this track**. Then tap **Start GPS** and wait until the dot is green.
 2. Stand on the tee pad and tap **Mark tee here**. The tee is the anchor point for everything else on the hole.
 3. Record what you like, in any order:
    - **Flight path** or **OB line**: tap to start, walk the line, tap again to stop. Record as many lines as you want.
    - **Basket**, **Tree**, **Mando** and **Drop zone**: stand on the spot and tap. Marking the basket while a flight path is recording ends the path there.
-4. Tap **Save GPX file**. Use **Undo last** for mistakes. Tap **Discard everything** before the next hole.
+4. Tap **Save GPX file**. The file is named after the track plus the date and time, for example `Hole_5_20261205_143012.gpx`, so an older survey is never overwritten. Without a name the file starts with `survey`. After a save the name is cleared. Use **Undo last** for mistakes. Tap **Discard everything** before the next hole.
 5. Move the `.gpx` file to your computer. In the app, open the hole, click **Add GPS survey** in the **Survey from GPS** card and pick the file. Everything becomes normal, editable elements.
 
 If the hole already has a tee and a basket, the survey is turned and scaled so its tee and basket land on them, and they are not duplicated. On an empty hole the tee, basket and the rest are added at their true scale with north up. Older files with a single trail still work and become a flight path.
