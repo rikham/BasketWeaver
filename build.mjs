@@ -39,5 +39,7 @@ console.log(`Built docs/index.html (${Math.round(html.length / 1024)} KB)`);
 
 // The phone trail recorder is one standalone file with no dependencies; it ships next to the app.
 const tracker = readFileSync(join(src, 'tracker.html'), 'utf8');
+const trackerExternal = tracker.match(/(?:src|href)="https?:\/\/[^"]+"/);
+if (trackerExternal) throw new Error('tracker.html still loads from the internet: ' + trackerExternal[0]);
 writeFileSync(join(root, 'docs', 'tracker.html'), tracker);
 console.log(`Copied docs/tracker.html (${Math.round(tracker.length / 1024)} KB)`);

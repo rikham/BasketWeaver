@@ -174,7 +174,7 @@
     const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
     const base = (data.name || '').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'survey', name = `${base}_${stamp}.gpx`;
     const file = new File([gpx()], name, { type: 'application/gpx+xml' });
-    const done = () => { say('Saved ' + name + '. Tap Discard to start the next hole.'); };
+    const done = () => { data.name = ''; $('name').value = ''; save(); say('Saved ' + name + '. The name is cleared. Tap Discard to start the next hole.'); };
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hole survey' }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Save again when ready.'); return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000); done();
@@ -186,7 +186,14 @@
     save(); say('Removed the last item.'); refresh();
   }
 
-  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.spots) && Array.isArray(o.lines)) { data = o; if (data.lines.length && data.lines[data.lines.length - 1].open) rec = null; } } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.spots) && Array.isArray(o.lines)) {
+    const okP = p => p && isFinite(p.lat) && isFinite(p.lon) && isFinite(p.t);
+    data = {
+      name: typeof o.name === 'string' ? o.name.slice(0, 60) : '',
+      spots: o.spots.filter(s => s && NAMES[s.type] && okP(s)),
+      lines: o.lines.filter(l => l && (l.type === 'flight' || l.type === 'ob') && Array.isArray(l.pts)).map(l => ({ type: l.type, pts: l.pts.filter(okP) }))
+    };
+  } } catch (e) {}
   $('gpsBtn').onclick = () => { if (watch != null) { if (rec) endLine(); stopGps(); refresh(); say('GPS stopped. Your marks are kept.'); } else startGps(); };
   $('teeBtn').onclick = () => mark('tee');
   $('flightBtn').onclick = () => toggleLine('flight'); $('obBtn').onclick = () => toggleLine('ob');

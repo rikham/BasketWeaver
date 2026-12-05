@@ -915,7 +915,7 @@ function newHole(n, c = [0, 0]) {
 }
 function sanitizeEl(e) {
   if (!e || typeof e.type !== 'string' || !Array.isArray(e.pts)) return null;
-  const pts = e.pts.filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => [+p[0], +p[1]]).slice(0, 500);
+  const pts = e.pts.filter(p => Array.isArray(p) && typeof p[0] !== 'boolean' && typeof p[1] !== 'boolean' && p[0] !== null && p[1] !== null && p[0] !== '' && p[1] !== '' && isFinite(p[0]) && isFinite(p[1])).map(p => [+p[0], +p[1]]).slice(0, 500);
   if (!pts.length) return null;
   const pr = {};
   if (e.props && typeof e.props === 'object') for (const [k, v] of Object.entries(e.props)) if (['string', 'number', 'boolean'].includes(typeof v)) pr[k.slice(0, 40)] = typeof v === 'string' ? v.slice(0, 300) : v;
@@ -1578,7 +1578,7 @@ async function importGpxFlight(file) {
   S.selId = add[add.length - 1].id; persist(h);
   renderSide(true); renderHolesList(); render();
   const names = { tee: 'tee', basket: 'basket', flight: 'flight path', ob: 'OB line', tree: 'tree', mando: 'mando', dz: 'drop zone' };
-  setStatus('Added ' + Object.entries(made).map(([t, n]) => n + ' ' + names[t] + (n > 1 ? (t === 'flight' ? 's' : 's') : '')).join(', ') + '.' + note);
+  setStatus('Added ' + Object.entries(made).map(([t, n]) => n + ' ' + names[t] + (n > 1 ? 's' : '')).join(', ') + '.' + note);
   fitView();
 }
 async function addHoleSponsor(file) {
@@ -2712,8 +2712,7 @@ function openProject(o, fname) {
 $('#jsonBtn').addEventListener('click', () => {
   if (STANDALONE) { saveProject(); return; }
   const holes = S.holes.map(h => { const c = JSON.parse(JSON.stringify(h)); if (c.bg && c.bg.local) c.bg = null; return c; });
-  const slug = (S.course.name || 'course').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
-  saveFile(slug + '-holes.json', JSON.stringify({ app: 'hole-mapper', version: 1, course: S.course, holes }, null, 2));
+  saveFile(courseSlug() + '-holes.json', JSON.stringify({ app: 'hole-mapper', version: 1, course: S.course, holes }, null, 2));
 });
 async function handleImportFile(f) {
   if (!f || S.readOnly) return;
