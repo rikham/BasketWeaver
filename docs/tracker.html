@@ -37,6 +37,11 @@
 <p>Start the GPS and wait for a good signal. Mark the tee: it is the anchor for everything else. Then walk the flight path or an OB line, and mark the basket, trees and other spots. Keep this screen on. Save one file per hole.</p>
 
 <div class="card">
+  <h2><label for="name">Name of this track</label></h2>
+  <input id="name" type="text" maxlength="60" placeholder="For example Hole 5" autocomplete="off" style="width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+</div>
+
+<div class="card">
   <div class="gps"><i class="dot" id="dot"></i><div><b id="acc">GPS is off</b><span id="accNote">Tap Start GPS</span></div></div>
   <button id="gpsBtn">Start GPS</button>
 </div>
@@ -161,11 +166,13 @@
     const ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"`, tm = p => `<time>${new Date(p.t).toISOString()}</time>`;
     const wpt = data.spots.map(s => `  <wpt ${ll(s)}>${tm(s)}<name>${esc(NAMES[s.type])}</name><type>${s.type}</type></wpt>`).join('\n');
     const trk = data.lines.filter(l => l.pts.length > 1).map(l => `  <trk>\n    <name>${esc(NAMES[l.type])}</name>\n    <type>${l.type}</type>\n    <trkseg>\n${l.pts.map(p => `      <trkpt ${ll(p)}>${tm(p)}</trkpt>`).join('\n')}\n    </trkseg>\n  </trk>`).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Basket Weaver survey recorder" xmlns="http://www.topografix.com/GPX/1/1">\n${wpt}\n${trk}\n</gpx>\n`;
+    const meta = data.name ? `  <metadata><name>${esc(data.name)}</name></metadata>\n` : '';
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Basket Weaver survey recorder" xmlns="http://www.topografix.com/GPX/1/1">\n${meta}${wpt}\n${trk}\n</gpx>\n`;
   }
   async function saveFile() {
     if (rec) endLine();
-    const d = new Date(), z = n => String(n).padStart(2, '0'), name = `survey-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.gpx`;
+    const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+    const base = (data.name || '').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'survey', name = `${base}_${stamp}.gpx`;
     const file = new File([gpx()], name, { type: 'application/gpx+xml' });
     const done = () => { say('Saved ' + name + '. Tap Discard to start the next hole.'); };
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hole survey' }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Save again when ready.'); return; } }
@@ -184,8 +191,10 @@
   $('teeBtn').onclick = () => mark('tee');
   $('flightBtn').onclick = () => toggleLine('flight'); $('obBtn').onclick = () => toggleLine('ob');
   for (const b of document.querySelectorAll('[data-mark]')) b.onclick = () => mark(b.dataset.mark);
+  $('name').value = data.name || '';
+  $('name').oninput = () => { data.name = $('name').value; save(); };
   $('save').onclick = saveFile; $('undo').onclick = undo;
-  $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; rec = null; data = { spots: [], lines: [] }; save(); say('Discarded.'); refresh(); };
+  $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; rec = null; data = { spots: [], lines: [] }; $('name').value = ''; save(); say('Discarded.'); refresh(); };
   refresh();
   if (data.spots.length || data.lines.length) say('Your earlier marks are still here. Start the GPS to continue, or save them.');
 })();
