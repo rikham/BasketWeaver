@@ -1600,7 +1600,8 @@ async function importGpxFlight(file) {
       // the walk can carry on past the basket and come back: the path ends where it got closest to the marked basket
       if (gBasket) {
         const bm = toM(gBasket); let bi = -1, bd = 25;
-        pts.forEach((a, i) => { const d = Math.hypot(a[0] - bm[0], a[1] - bm[1]); if (d < bd) { bd = d; bi = i; } });
+        // points sitting exactly on the basket were added by the recorder after the walk; the walk itself is what is measured
+        pts.forEach((a, i) => { const d = Math.hypot(a[0] - bm[0], a[1] - bm[1]); if (d > .05 && d < bd) { bd = d; bi = i; } });
         if (bi >= 1) pts = pts.slice(0, bi + 1);
       }
       pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(MF);

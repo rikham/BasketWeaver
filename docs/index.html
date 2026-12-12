@@ -615,7 +615,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <body>
 <div class="app">
   <header class="top">
-    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.20.0-alpha (8bb064b)">v0.20.0-alpha</div></div>
+    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.20.1-alpha (fa7763d)">v0.20.1-alpha</div></div>
     <div class="coursemenu" id="courseMenuWrap" hidden>
       <button type="button" class="btn" id="courseMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="courseMenu">Files<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu" id="courseMenu" role="menu" aria-label="Files" hidden></div>
@@ -2009,7 +2009,8 @@ async function importGpxFlight(file) {
       // the walk can carry on past the basket and come back: the path ends where it got closest to the marked basket
       if (gBasket) {
         const bm = toM(gBasket); let bi = -1, bd = 25;
-        pts.forEach((a, i) => { const d = Math.hypot(a[0] - bm[0], a[1] - bm[1]); if (d < bd) { bd = d; bi = i; } });
+        // points sitting exactly on the basket were added by the recorder after the walk; the walk itself is what is measured
+        pts.forEach((a, i) => { const d = Math.hypot(a[0] - bm[0], a[1] - bm[1]); if (d > .05 && d < bd) { bd = d; bi = i; } });
         if (bi >= 1) pts = pts.slice(0, bi + 1);
       }
       pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(MF);

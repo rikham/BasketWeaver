@@ -6,7 +6,8 @@ The number comes from the `VERSION` file and is shown under the logo. The commit
 
 | Version | Commit | Date | Change |
 |---|---|---|---|
-| 0.20.0-alpha | (this commit) | 2026-12-12 | Select several items (Shift-drag a box, Shift-click, Ctrl+A, Select all) and move or delete them together; survey flight path fits the map tee and basket and stops at the basket |
+| 0.20.1-alpha | (this commit) | 2026-12-12 | Survey: flight path no longer keeps the overshoot before the basket point the recorder adds at the end |
+| 0.20.0-alpha | fa7763d | 2026-12-12 | Select several items (Shift-drag a box, Shift-click, Ctrl+A, Select all) and move or delete them together; survey flight path fits the map tee and basket and stops at the basket |
 | 0.19.0-alpha | 8bb064b | 2026-12-12 | Pick a point on a line and remove it with Delete; OB lines are white by default |
 | 0.18.1-alpha | 1b138af | 2026-12-12 | Version number under the logo; changelog |
 | 0.18.0-alpha | 780d3fd | 2026-12-12 | Survey: OB point button, lines-are-less-precise note, keep north up on import |
