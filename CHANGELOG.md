@@ -6,7 +6,8 @@ The number comes from the `VERSION` file and is shown under the logo. The commit
 
 | Version | Commit | Date | Change |
 |---|---|---|---|
-| 0.23.0-alpha | (this commit) | 2026-12-12 | Sign layout: the classic column is replaced by an overlay on the map (number badge, par and length capsule, notes card); old templates that used the column load with the info rail |
+| 0.24.0-alpha | (this commit) | 2026-12-12 | Sign designer (`designer.html`): place text, shapes, images, the hole map and logos freely on the sign, connect text to hole information with variables, save as a template; Basket Weaver imports it as a custom layout |
+| 0.23.0-alpha | af450c7 | 2026-12-12 | Sign layout: the classic column is replaced by an overlay on the map (number badge, par and length capsule, notes card); old templates that used the column load with the info rail |
 | 0.22.0-alpha | bc8817a | 2026-12-12 | Landing zone object that flight paths snap to and follow; clicking a basket or landing zone ends a flight path; hole distance and fairway corridor run on through landing zones; landing zones can show their distance from the tee; new Distance marker object |
 | 0.21.0-alpha | (same commit as 0.22.0) | 2026-12-12 | The tee turns to point along a flight path that starts on it, with a “Point along the flight path” checkbox on the tee |
 | 0.20.2-alpha | (same commit as 0.22.0) | 2026-12-12 | A new hole starts empty, with no tee and basket |

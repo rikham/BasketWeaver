@@ -122,10 +122,23 @@ The template decides how every sign looks.
 
 - **Templates**: pick one of ten starting styles (including a pirate treasure map), then save your own design under a name. You can export and import templates as files.
 - **Content**: title, footer text, logo and the default sponsor logo.
-- **Layout**: info rail (a side column) or overlay on the map (the map fills the sign; a number badge with a par and length capsule sits in a top corner, and the notes go in a card along the bottom edge), which side the info sits on, header size, frame thickness, corner rounding, typeface, number size, title size, par and length labels, sign text size.
+- **Layout**: a custom design made in the sign designer (see below), the info rail (a side column), or an overlay on the map (the map fills the sign; a number badge with a par and length capsule sits in a top corner, and the notes go in a card along the bottom edge), which side the info sits on, header size, frame thickness, corner rounding, typeface, number size, title size, par and length labels, sign text size.
 - **Colors and map**: fairway opacity, flight path style and arrows, aerial image on the sign, label size, map rotation (auto or north up), paper effect (the old treasure map look) and compass.
 
 The title, logo, footer and sponsor settings belong to the course. Look settings belong to the template and can be shared between courses.
+
+### Design your own layout (the sign designer)
+
+`designer.html` is a second app, published next to Basket Weaver (the Template editor links to it). It works offline too. Use it to place every part of the sign yourself, then bring the result into Basket Weaver as a template.
+
+1. **Start from a layout** (banner and badge, full-map poster, info panel at the side, or blank), or add elements with the buttons on the left: text, rectangle, circle, line, image, **Hole map**, **Course logo** and **Sponsor logo**.
+2. **Move things around.** Click an element on the sign to select it. Drag it to move it (pink guide lines snap it to the edges, the middle and other elements; hold Alt to turn snapping off). Drag the square handles to resize, the round handle to rotate (Shift snaps to 15°). Arrow keys nudge (Shift for 10 units), Ctrl+D duplicates, Delete removes, `[` and `]` change the stacking order. The Layers list shows what is in front.
+3. **Connect text to information with variables.** Type `{{number}}` or click a variable chip under the text box. On every sign the variable is replaced by that hole’s information: hole number, par, distance (with or without the unit), hole name, notes, and the course’s title, name and footer, plus the par and length labels from the Template tab. Use “Show this element” to leave a part out when its information is missing, for example the notes card when a hole has no notes. Set a text to “Shrink the text to fit the box” so long notes still fit.
+4. **Colors.** An element’s color can be a “style color” (such as Frame, Hole number or Notes box) or a fixed color of your own. Style colors follow the template’s color style, so the same design can be re-colored in Basket Weaver. The Template tab sets the style colors, the default font, the par and length labels, and the map options (compass, flight line style, paper effect).
+5. **Preview data** lets you try other numbers, names and notes. The Hole map element is drawn with a sample hole; Basket Weaver draws each real hole in that box, turned so the tee is at the bottom. Keep exactly one.
+6. **Save template** downloads a `.json` file. In Basket Weaver open the Sign tab, Template editor, **Import template**. The layout is then set to “Custom design from the sign designer” and used for every hole, in the preview and in PNG and PDF exports. The sponsor logo goes where the Sponsor logo element is, the course logo where the Course logo element is.
+
+The designer keeps your work in this browser, so you can close it and come back, and it can also open a template file again (**Open**) to change it. Pictures you add are stored inside the template file, so keep them small.
 
 ## Courses, files and backups
 

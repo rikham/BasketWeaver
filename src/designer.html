@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basket Weaver sign designer</title>
+<meta name="description" content="Design your own tee sign layout for Basket Weaver. Works offline.">
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+:root{
+  --chrome:#e8ede9; --panel:#fafcfa; --panel-2:#eff3f0; --ink:#15231b; --muted:#56665c; --line:#d0d9d2;
+  --spruce:#1d4a37; --spruce-2:#27604a; --on-spruce:#eef6f1; --accent:#f2c230; --danger:#b3323a; --focus:#1f6feb;
+  --shadow:0 1px 2px rgba(16,30,22,.14),0 6px 18px rgba(16,30,22,.12);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --chrome:#0f1713; --panel:#16201b; --panel-2:#1c2822; --ink:#e3ece6; --muted:#97a89e; --line:#2b3a33;
+    --spruce:#21543f; --spruce-2:#2d6f54; --danger:#e3646a; --focus:#5b9dff;
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.4 "Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:8px 14px;background:var(--spruce);color:var(--on-spruce)}
+.top a{color:inherit;text-decoration:none;opacity:.85;font-size:14px}
+.top a:hover{opacity:1;text-decoration:underline}
+.top h1{margin:0;font:600 22px/1 "Barlow Condensed","Barlow",sans-serif;letter-spacing:.2px}
+.top .grow{flex:1}
+.top input[type=text]{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:inherit;border-radius:8px;padding:6px 9px;min-width:190px}
+.top input::placeholder{color:rgba(238,246,241,.6)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;cursor:pointer;font-weight:500;line-height:1.2}
+.btn:hover{background:var(--panel-2)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.small{padding:3px 8px;font-size:13px}
+.btn.primary{background:var(--accent);color:#1b1b12;border-color:transparent;font-weight:600}
+.btn.primary:hover{filter:brightness(.96)}
+.btn.danger{color:var(--danger)}
+.top .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:inherit}
+.top .btn:hover{background:rgba(255,255,255,.2)}
+.top .btn.primary{background:var(--accent);color:#1b1b12;border-color:transparent}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:236px minmax(0,1fr) 316px;grid-template-rows:minmax(0,1fr);gap:0}
+.side{min-height:0;overflow:auto;background:var(--panel);padding:10px;border:0 solid var(--line)}
+.left{border-right-width:1px}
+.right{border-left-width:1px}
+.side h2{margin:14px 0 6px;font:600 13px/1 "Barlow",sans-serif;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.side h2:first-child{margin-top:2px}
+.side h3{margin:0 0 8px;font-size:16px}
+.add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.add .btn{justify-content:flex-start;padding:7px 9px}
+.add .ic{width:18px;text-align:center;font-weight:700}
+.hint,.meta{color:var(--muted);font-size:13px;margin:6px 0}
+.layers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.layers li{display:flex;align-items:center;gap:2px;border:1px solid transparent;border-radius:8px}
+.layers li.on{background:var(--panel-2);border-color:var(--spruce-2)}
+.layers .lname{flex:1;min-width:0;text-align:left;background:none;border:0;padding:5px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{background:none;border:0;border-radius:6px;width:24px;height:26px;cursor:pointer;color:var(--muted)}
+.ib:hover{background:var(--line);color:var(--ink)}
+.stage{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--chrome)}
+.zoombar{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.zoombar .meta{margin:0 6px 0 0}
+.scroller{flex:1;min-height:0;overflow:auto;padding:16px;display:flex}
+#cv{display:block;margin:auto;flex:none;background:#fff;box-shadow:var(--shadow);touch-action:none;user-select:none;overflow:visible}
+.tabs{display:flex;gap:4px;margin:-2px 0 10px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:6px 9px;cursor:pointer;font-weight:500;color:var(--muted)}
+.tabs button.on{border-bottom-color:var(--spruce-2);color:var(--ink)}
+.fld{display:block;margin:0 0 8px}
+.fld>span{display:block;font-size:13px;color:var(--muted);margin-bottom:2px}
+.fld input[type=text],.fld input[type=number],.fld select,.fld textarea{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.fld textarea{min-height:84px;resize:vertical}
+.fld input[type=range]{width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 8px}
+.chk{display:flex;gap:8px;align-items:center;margin:0 0 8px;cursor:pointer}
+.colrow{display:flex;gap:6px}
+.colrow input[type=color]{width:42px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer;flex:none}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.chip{border:1px solid var(--line);background:var(--panel-2);border-radius:99px;padding:2px 9px;font-size:13px;cursor:pointer}
+.chip:hover{background:var(--line)}
+.sec{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.sec:first-child{border-top:0;padding-top:0;margin-top:0}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.cgrid .fld{margin:0}
+.cgrid input[type=color]{width:100%;height:30px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#15231b;color:#eef6f1;padding:9px 15px;border-radius:10px;box-shadow:var(--shadow);max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+#toast.on{opacity:1}
+@media (max-width:980px){
+  body{display:block;height:auto}
+  .wrap{display:block}
+  .stage{min-height:0}
+  .side{max-height:none;border-width:0 0 1px}
+  .scroller{height:72vh}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="index.html" title="Back to Basket Weaver">← Basket Weaver</a>
+  <h1>Sign designer</h1>
+  <input type="text" id="tname" maxlength="60" placeholder="Template name" aria-label="Template name">
+  <span class="grow"></span>
+  <label class="btn" style="padding:0"><select id="starter" aria-label="Start from a layout" style="background:none;border:0;padding:6px 8px;color:inherit;cursor:pointer"><option value="">Start from…</option></select></label>
+  <button class="btn" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+  <button class="btn" id="redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
+  <label class="btn">Open<input type="file" id="openfile" accept=".json,application/json" class="vh"></label>
+  <button class="btn primary" id="save">Save template</button>
+</header>
+<div class="wrap">
+  <aside class="side left" aria-label="Elements">
+    <h2>Add</h2>
+    <div class="add" id="addbar"></div>
+    <p class="hint">Click an element on the sign to move, resize or rotate it. Arrow keys nudge it, Delete removes it.</p>
+    <h2>Layers</h2>
+    <ul class="layers" id="layers"></ul>
+    <p class="hint">Top of the list is drawn in front.</p>
+  </aside>
+  <section class="stage">
+    <div class="zoombar">
+      <button class="btn small" id="zout" title="Zoom out">−</button>
+      <span class="meta" id="zl">100%</span>
+      <button class="btn small" id="zin" title="Zoom in">+</button>
+      <button class="btn small" id="zfit">Fit</button>
+      <span class="grow" style="flex:1"></span>
+      <span class="meta" style="margin:0">Sign: 924 × 1307</span>
+    </div>
+    <div class="scroller" id="scroller"><svg id="cv" viewBox="0 0 924 1307" role="img" aria-label="Sign canvas"></svg></div>
+  </section>
+  <aside class="side right" aria-label="Properties">
+    <div class="tabs" role="tablist">
+      <button data-tab="el" class="on">Element</button><button data-tab="tpl">Template</button><button data-tab="data">Preview data</button>
+    </div>
+    <div id="panel"></div>
+  </aside>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="signdesign.js"></script>
+<script>
+'use strict';
+const SD = SignDesign, SW_ = SD.W, SH_ = SD.H;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+const r1 = v => Math.round(v * 10) / 10;
+const KEY = 'basketweaver:designer';
+const TYPE_LABEL = { text: 'Text', rect: 'Rectangle', ellipse: 'Circle', line: 'Line', image: 'Image', map: 'Hole map', logo: 'Course logo', sponsor: 'Sponsor logo' };
+const TYPE_ICON = { text: 'T', rect: '▭', ellipse: '◯', line: '—', image: '▣', map: '⌖', logo: '◈', sponsor: '★' };
+const SINGLE = ['map', 'logo', 'sponsor'];
+const HEX = /^#[0-9a-f]{3,8}$/i;
+const TOKEN_FIELDS = COLOR_FIELDS.filter(c => c[0] !== 'mando');
+const COLOR_LIST = [...TOKEN_FIELDS, ...COLOR_FIELDS.filter(c => c[0] === 'mando')];
+
+/* ---------- state ---------- */
+let design = { elements: [] };
+let tpl = newTpl();
+let sample = { number: '7', par: '4', distance: '112 m', name: 'The Long One', notes: 'Slight dogleg right. Stay left of the trees; OB along the creek on the right.', title: 'Downlake Disc Golf', footer: 'downlake.example' };
+let selId = null, tab = 'el', zoom = 0, showVars = false, guides = [], drag = null;
+
+function newTpl() { return { name: 'My sign design', preset: 'parkland', colors: { ...PRESETS.parkland.colors }, fairwayOpacity: PRESETS.parkland.opacity, opts: { flightDash: true, showArrow: false, showLengths: false }, font: 'arial', parLabel: 'PAR', distLabel: 'Length', showDistance: true, showCompass: true, effect: 'none' }; }
+const cur = () => design.elements.find(e => e.id === selId) || null;
+const mk = o => SD.sanitizeEl(o);
+
+/* ---------- starter layouts ---------- */
+const STARTERS = {
+  banner: ['Banner, number badge and map', () => [
+    { type: 'rect', x: 0, y: 0, w: 924, h: 232, fill: '$frame', name: 'Banner' },
+    { type: 'text', x: 50, y: 22, w: 630, h: 188, text: '{{title}}', size: 72, color: '$bandText', fit: 'shrink', name: 'Title' },
+    { type: 'ellipse', x: 706, y: 30, w: 172, h: 172, fill: '$numberBox', stroke: '$bandText', strokeW: 8, name: 'Badge' },
+    { type: 'text', x: 706, y: 30, w: 172, h: 172, text: '{{number}}', size: 120, color: '$number', align: 'center', fit: 'shrink', name: 'Hole number' },
+    { type: 'map', x: 40, y: 262, w: 844, h: 758, radius: 28, name: 'Hole map' },
+    { type: 'text', x: 40, y: 1040, w: 320, h: 72, text: '{{parLabel}} {{par}}', size: 58, color: '$title', name: 'Par' },
+    { type: 'text', x: 360, y: 1040, w: 524, h: 72, text: '{{distLabel}} {{distance}}', size: 58, color: '$title', align: 'right', hideIfEmpty: 'distance', name: 'Length' },
+    { type: 'rect', x: 40, y: 1128, w: 844, h: 136, fill: '$notesBox', radius: 20, hideIfEmpty: 'notes', name: 'Notes card' },
+    { type: 'text', x: 62, y: 1136, w: 800, h: 120, text: '{{notes}}', size: 30, color: '$notesText', fit: 'shrink', valign: 'top', hideIfEmpty: 'notes', name: 'Notes' },
+    { type: 'logo', x: 50, y: 244, w: 12, h: 12, name: 'Logo' },
+  ]],
+  poster: ['Poster, full map with big number', () => [
+    { type: 'map', x: 0, y: 0, w: 924, h: 1307, radius: 0, name: 'Hole map' },
+    { type: 'text', x: 36, y: 20, w: 330, h: 250, text: '{{number}}', size: 230, color: '$bandText', fit: 'shrink', name: 'Hole number' },
+    { type: 'text', x: 380, y: 36, w: 508, h: 110, text: '{{title}}', size: 46, color: '$bandText', align: 'right', valign: 'top', fit: 'shrink', name: 'Title' },
+    { type: 'rect', x: 0, y: 1112, w: 924, h: 195, fill: '$frame', name: 'Bottom bar' },
+    { type: 'text', x: 40, y: 1126, w: 360, h: 74, text: '{{parLabel}} {{par}}', size: 62, color: '$bandText', name: 'Par' },
+    { type: 'text', x: 400, y: 1126, w: 484, h: 74, text: '{{distance}}', size: 62, color: '$bandText', align: 'right', hideIfEmpty: 'distance', name: 'Length' },
+    { type: 'text', x: 40, y: 1204, w: 844, h: 92, text: '{{notes}}', size: 28, color: '$bandText', fit: 'shrink', valign: 'top', hideIfEmpty: 'notes', name: 'Notes' },
+    { type: 'logo', x: 700, y: 160, w: 190, h: 120, name: 'Logo' },
+  ]],
+  rail: ['Info panel at the side', () => [
+    { type: 'rect', x: 0, y: 0, w: 924, h: 1307, fill: '$page', name: 'Background' },
+    { type: 'map', x: 40, y: 40, w: 620, h: 1227, radius: 24, name: 'Hole map' },
+    { type: 'rect', x: 688, y: 40, w: 196, h: 1227, fill: '$frame', radius: 24, name: 'Info panel' },
+    { type: 'text', x: 698, y: 60, w: 176, h: 190, text: '{{number}}', size: 150, color: '$bandText', align: 'center', fit: 'shrink', name: 'Hole number' },
+    { type: 'text', x: 698, y: 270, w: 176, h: 60, text: '{{parLabel}}', size: 34, color: '$bandText', align: 'center', name: 'Par label' },
+    { type: 'text', x: 698, y: 322, w: 176, h: 100, text: '{{par}}', size: 90, color: '$bandText', align: 'center', name: 'Par' },
+    { type: 'line', x: 718, y: 448, w: 136, h: 10, stroke: '$bandText', strokeW: 3, name: 'Divider' },
+    { type: 'text', x: 698, y: 470, w: 176, h: 100, text: '{{distanceNum}}\n{{unit}}', size: 44, color: '$bandText', align: 'center', hideIfEmpty: 'distance', name: 'Length' },
+    { type: 'text', x: 706, y: 620, w: 160, h: 520, text: '{{notes}}', size: 24, color: '$bandText', fit: 'shrink', valign: 'top', hideIfEmpty: 'notes', name: 'Notes' },
+    { type: 'logo', x: 706, y: 1150, w: 160, h: 100, name: 'Logo' },
+  ]],
+  blank: ['Blank, only the hole map', () => [{ type: 'map', x: 40, y: 40, w: 844, h: 1227, radius: 24, name: 'Hole map' }]],
+};
+function loadStarter(key) { design = { elements: STARTERS[key][1]().map(mk).filter(Boolean) }; selId = null; }
+
+/* ---------- drawing ---------- */
+const hex6 = c => { c = HEX.test(c || '') ? c : '#888888'; if (c.length === 4) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return c.slice(0, 7); };
+function vars() {
+  const d = parseFloat(String(sample.distance).replace(',', '.'));
+  return { number: sample.number, par: sample.par, distance: tpl.showDistance ? sample.distance : '', distanceNum: tpl.showDistance && isFinite(d) ? String(Math.round(d)) : '', unit: (String(sample.distance).match(/[a-z]+$/i) || ['m'])[0], name: sample.name, notes: sample.notes, title: sample.title, course: sample.title, footer: sample.footer, parLabel: tpl.parLabel, distLabel: tpl.distLabel };
+}
+function sampleMap(el) {
+  const c = tpl.colors, x = el.x, y = el.y, w = el.w, h = el.h, r = Math.min(el.radius, w / 2, h / 2);
+  const bx = x + w * .5, by = y + h * .86, tx = x + w * .6, ty = y + h * .15;
+  const d = `M ${r1(bx)} ${r1(by)} C ${r1(x + w * .28)} ${r1(y + h * .62)}, ${r1(x + w * .82)} ${r1(y + h * .4)}, ${r1(tx)} ${r1(ty)}`;
+  let s = `<clipPath id="dmclip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath><g clip-path="url(#dmclip)"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c.map}"/>`;
+  [[.12, .3, 38], [.2, .42, 30], [.86, .22, 34], [.9, .52, 40], [.8, .7, 30], [.1, .72, 36]].forEach(t => { s += `<circle cx="${r1(x + w * t[0])}" cy="${r1(y + h * t[1])}" r="${t[2]}" fill="${c.tree}" opacity=".85"/>`; });
+  s += `<path d="${d}" fill="none" stroke="${c.fairway}" stroke-opacity=".45" stroke-width="${r1(Math.min(w, h) * .1)}" stroke-linecap="round"/>`;
+  s += `<path d="${d}" fill="none" stroke="${c.flight}" stroke-width="6" stroke-dasharray="18 12" stroke-linecap="round"/>`;
+  s += `<rect x="${r1(bx - 15)}" y="${r1(by - 8)}" width="30" height="16" rx="3" fill="${c.tee}"/><circle cx="${r1(tx)}" cy="${r1(ty)}" r="17" fill="none" stroke="${c.ring}" stroke-width="5"/><circle cx="${r1(tx)}" cy="${r1(ty)}" r="5" fill="${c.ring}"/>`;
+  s += `</g><text x="${r1(x + w / 2)}" y="${r1(y + h / 2)}" font-family="Arial, sans-serif" font-size="${r1(clampN(Math.min(w, h) * .06, 14, 34))}" fill="${c.ring}" opacity=".55" text-anchor="middle" dominant-baseline="central">Hole map</text>`;
+  return s;
+}
+function contentSVG() {
+  return SD.render(design, { vars: vars(), colors: tpl.colors, base: tpl.font, fontStack: k => (FONTS[k] || FONTS.arial)[1], has: { logo: false, sponsor: false }, map: sampleMap, placeholders: true, showVars });
+}
+const handleCursor = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', rot: 'grab' };
+function overlaySVG(scale) {
+  let s = '';
+  for (const g of guides) s += g.v ? `<line x1="${g.v}" y1="-40" x2="${g.v}" y2="${SH_ + 40}" stroke="#e5339b" stroke-width="${1.4 / scale}"/>` : `<line x1="-40" y1="${g.h}" x2="${SW_ + 40}" y2="${g.h}" stroke="#e5339b" stroke-width="${1.4 / scale}"/>`;
+  const el = cur(); if (!el) return s;
+  const cx = el.x + el.w / 2, cy = el.y + el.h / 2, hs = 11 / scale;
+  const line = el.type === 'line', hh = line ? Math.max(el.h, el.strokeW + 14) : el.h, top = cy - hh / 2;
+  s += `<g transform="rotate(${r1(el.rot)} ${r1(cx)} ${r1(cy)})"><rect x="${el.x}" y="${r1(top)}" width="${el.w}" height="${r1(hh)}" fill="none" stroke="#1f6feb" stroke-width="${1.6 / scale}" pointer-events="none"/>`;
+  const hp = { nw: [el.x, top], n: [cx, top], ne: [el.x + el.w, top], e: [el.x + el.w, cy], se: [el.x + el.w, top + hh], s: [cx, top + hh], sw: [el.x, top + hh], w: [el.x, cy] };
+  const use = line ? ['w', 'e'] : Object.keys(hp);
+  for (const k of use) s += `<rect data-h="${k}" x="${r1(hp[k][0] - hs / 2)}" y="${r1(hp[k][1] - hs / 2)}" width="${r1(hs)}" height="${r1(hs)}" fill="#fff" stroke="#1f6feb" stroke-width="${1.6 / scale}" style="cursor:${handleCursor[k]}"/>`;
+  if (el.type !== 'map') s += `<line x1="${r1(cx)}" y1="${r1(top)}" x2="${r1(cx)}" y2="${r1(top - 34 / scale)}" stroke="#1f6feb" stroke-width="${1.6 / scale}" pointer-events="none"/><circle data-h="rot" cx="${r1(cx)}" cy="${r1(top - 34 / scale)}" r="${r1(hs * .62)}" fill="#fff" stroke="#1f6feb" stroke-width="${1.6 / scale}" style="cursor:grab"/>`;
+  return s + '</g>';
+}
+let raf = 0;
+function draw() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawNow(); }); }
+function drawNow() {
+  const cv = $('#cv'), scale = cv.getBoundingClientRect().width / SW_ || 1;
+  cv.innerHTML = `<defs><clipPath id="pgclip"><rect width="${SW_}" height="${SH_}"/></clipPath></defs><g clip-path="url(#pgclip)"><rect width="${SW_}" height="${SH_}" fill="${tpl.colors.page}"/>${contentSVG()}</g>${overlaySVG(scale)}`;
+}
+function applyZoom() {
+  const sc = $('#scroller'), z = clampN(zoom || Math.min((sc.clientWidth - 34) / SW_, (sc.clientHeight - 34) / SH_), .1, 3), cv = $('#cv');
+  cv.style.width = Math.round(SW_ * z) + 'px'; cv.style.height = Math.round(SH_ * z) + 'px';
+  $('#zl').textContent = Math.round(z * 100) + '%'; drawNow();
+}
+
+/* ---------- history and storage ---------- */
+const snap = () => JSON.stringify({ design, tpl });
+let undoS = [], redoS = [], last = snap(), commitT = 0, saveT = 0;
+function commit() { clearTimeout(commitT); const s = snap(); if (s === last) return; undoS.push(last); if (undoS.length > 120) undoS.shift(); redoS = []; last = s; persist(); histBtns(); }
+function commitSoon() { clearTimeout(commitT); commitT = setTimeout(commit, 700); }
+function histBtns() { $('#undo').disabled = !undoS.length; $('#redo').disabled = !redoS.length; }
+function restore(s) { const o = JSON.parse(s); design = o.design; tpl = o.tpl; if (!cur()) selId = null; renderAll(); persist(); histBtns(); }
+function undo() { commit(); if (!undoS.length) return; redoS.push(last); last = undoS.pop(); restore(last); }
+function redo() { if (!redoS.length) return; undoS.push(last); last = redoS.pop(); restore(last); }
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ design, tpl, sample })); } catch (e) { } }, 200); }
+function loadSaved() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || 'null'), d = o && SD.sanitizeDesign(o.design);
+    if (!d) return false;
+    design = d; fixTpl(o.tpl);
+    if (o.sample && typeof o.sample === 'object') for (const k of Object.keys(sample)) if (typeof o.sample[k] === 'string') sample[k] = o.sample[k].slice(0, 400);
+    return true;
+  } catch (e) { return false; }
+}
+function fixTpl(o) {
+  const t = newTpl(); if (o && typeof o === 'object') {
+    t.name = String(o.name || t.name).slice(0, 60);
+    t.preset = PRESETS[o.preset] || o.preset === 'custom' ? o.preset : t.preset;
+    t.colors = { ...(PRESETS[t.preset] || PRESETS.parkland).colors };
+    if (o.colors) for (const k of Object.keys(t.colors)) if (HEX.test(o.colors[k] || '')) t.colors[k] = o.colors[k];
+    t.fairwayOpacity = clampN(parseFloat(o.fairwayOpacity) || t.fairwayOpacity, 0, 1);
+    for (const k of Object.keys(t.opts)) if (o.opts && typeof o.opts[k] === 'boolean') t.opts[k] = o.opts[k];
+    if (FONTS[o.font]) t.font = o.font;
+    t.parLabel = String(o.parLabel ?? t.parLabel).slice(0, 12); t.distLabel = String(o.distLabel ?? t.distLabel).slice(0, 12);
+    if (typeof o.showDistance === 'boolean') t.showDistance = o.showDistance;
+    if (typeof o.showCompass === 'boolean') t.showCompass = o.showCompass;
+    if (o.effect === 'treasure') t.effect = 'treasure';
+  }
+  tpl = t;
+}
+
+/* ---------- file save and open ---------- */
+const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sign-design';
+function templateObject() {
+  const p = PRESETS[tpl.preset];
+  return {
+    preset: p ? tpl.preset : 'custom', colors: { ...tpl.colors }, fairwayOpacity: tpl.fairwayOpacity, flightDash: tpl.opts.flightDash, showArrow: tpl.opts.showArrow, showLengths: tpl.opts.showLengths,
+    showCompass: tpl.showCompass, effect: tpl.effect,
+    layout: { style: 'custom', font: tpl.font, parLabel: tpl.parLabel, distLabel: tpl.distLabel, showDistance: tpl.showDistance },
+    design: JSON.parse(JSON.stringify(design)),
+  };
+}
+function saveTemplate() {
+  commit();
+  const name = (tpl.name || 'My sign design').trim() || 'My sign design';
+  if (!design.elements.some(e => e.type === 'map')) { toast('Add the hole map element first, so Basket Weaver knows where to draw the hole.'); return; }
+  const blob = new Blob([JSON.stringify({ app: 'hole-mapper-template', version: 1, name, template: templateObject() }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slug(name) + '-template.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Saved “' + name + '”. In Basket Weaver, open the Sign view, then Template editor, then Import template.');
+}
+async function openFile(f) {
+  try {
+    const o = JSON.parse(await f.text()), core = o && (o.template || o.t);
+    if (!core || typeof core !== 'object') throw new Error('x');
+    const d = SD.sanitizeDesign(core.design), name = String(o.name || f.name.replace(/\.json$/i, '') || 'Imported').slice(0, 60);
+    fixTpl({ name, preset: core.preset, colors: core.colors, fairwayOpacity: core.fairwayOpacity, opts: { flightDash: core.flightDash, showArrow: core.showArrow, showLengths: core.showLengths }, font: core.layout && core.layout.font, parLabel: core.layout && core.layout.parLabel, distLabel: core.layout && core.layout.distLabel, showDistance: core.layout && core.layout.showDistance, showCompass: core.showCompass, effect: core.effect });
+    if (d) { design = d; selId = null; toast('Opened “' + name + '”.'); } else toast('That template has no custom layout. Its colors and fonts were loaded.');
+    commit(); renderAll(); applyZoom();
+  } catch (e) { toast('That file isn’t a Basket Weaver template.'); }
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 4200); }
+
+/* ---------- elements ---------- */
+const DEFAULTS = {
+  text: { x: 162, y: 590, w: 600, h: 100, text: 'Your text', size: 52, color: '$title', align: 'center', fit: 'shrink' },
+  rect: { x: 262, y: 560, w: 400, h: 200, fill: '$frame', radius: 18 },
+  ellipse: { x: 342, y: 520, w: 240, h: 240, fill: '$numberBox', stroke: '$frame', strokeW: 8 },
+  line: { x: 162, y: 650, w: 600, h: 10, stroke: '$frame', strokeW: 6 },
+  image: { x: 312, y: 520, w: 300, h: 300 },
+  map: { x: 52, y: 260, w: 820, h: 760, radius: 20 },
+  logo: { x: 60, y: 40, w: 200, h: 150 },
+  sponsor: { x: 604, y: 1120, w: 270, h: 150, card: true },
+};
+function addEl(type, extra) {
+  if (SINGLE.includes(type) && design.elements.some(e => e.type === type)) { selId = design.elements.find(e => e.type === type).id; renderAll(); toast('There can be only one “' + TYPE_LABEL[type] + '” element. It is selected now.'); return; }
+  const el = mk({ type, ...DEFAULTS[type], ...extra }); design.elements.push(el); selId = el.id; tab = 'el'; commit(); renderAll();
+}
+function patchEl(patch) { const i = design.elements.findIndex(e => e.id === selId); if (i < 0) return; design.elements[i] = mk({ ...design.elements[i], ...patch }); }
+function delEl(id) { const i = design.elements.findIndex(e => e.id === id); if (i < 0) return; design.elements.splice(i, 1); if (selId === id) selId = null; commit(); renderAll(); }
+function dupEl() { const el = cur(); if (!el || SINGLE.includes(el.type)) { if (el) toast('The ' + TYPE_LABEL[el.type].toLowerCase() + ' element can only be used once.'); return; } const c = mk({ ...JSON.parse(JSON.stringify(el)), id: '', x: el.x + 24, y: el.y + 24, name: el.name ? el.name + ' copy' : '' }); design.elements.push(c); selId = c.id; commit(); renderAll(); }
+function arrange(how) {
+  const a = design.elements, i = a.findIndex(e => e.id === selId); if (i < 0) return;
+  const [el] = a.splice(i, 1), j = how === 'front' ? a.length : how === 'back' ? 0 : how === 'up' ? Math.min(a.length, i + 1) : Math.max(0, i - 1);
+  a.splice(j, 0, el); commit(); renderAll();
+}
+const labelOf = el => el.name || (el.type === 'text' ? el.text.replace(/\s+/g, ' ').slice(0, 26) || 'Text' : TYPE_LABEL[el.type]);
+
+/* ---------- hit testing, moving, resizing ---------- */
+function toDesign(e) { const r = $('#cv').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * SW_, y: (e.clientY - r.top) / r.height * SH_ }; }
+function hitTest(p) {
+  for (let i = design.elements.length - 1; i >= 0; i--) {
+    const el = design.elements[i], cx = el.x + el.w / 2, cy = el.y + el.h / 2, th = -el.rot * Math.PI / 180, dx = p.x - cx, dy = p.y - cy;
+    const lx = dx * Math.cos(th) - dy * Math.sin(th), ly = dx * Math.sin(th) + dy * Math.cos(th), hh = el.type === 'line' ? Math.max(el.h, el.strokeW + 14) : el.h;
+    if (Math.abs(lx) <= el.w / 2 && Math.abs(ly) <= hh / 2) return el;
+  }
+  return null;
+}
+function snapMove(el, nx, ny, scale) {
+  guides = []; if (el.rot) return [nx, ny];
+  const thr = 7 / scale, xs = [0, SW_ / 2, SW_], ys = [0, SH_ / 2, SH_];
+  for (const o of design.elements) if (o !== el) { xs.push(o.x, o.x + o.w / 2, o.x + o.w); ys.push(o.y, o.y + o.h / 2, o.y + o.h); }
+  const best = (vals, cands) => { let b = null; for (const v of vals) for (const c of cands) { const d = c - v[0]; if (Math.abs(d) < thr && (!b || Math.abs(d) < Math.abs(b.d))) b = { d, at: c }; } return b; };
+  const bx = best([[nx], [nx + el.w / 2], [nx + el.w]], xs), by = best([[ny], [ny + el.h / 2], [ny + el.h]], ys);
+  if (bx) { nx += bx.d; guides.push({ v: bx.at }); } if (by) { ny += by.d; guides.push({ h: by.at }); }
+  return [nx, ny];
+}
+function pdown(e) {
+  if (e.button !== 0) return; const p = toDesign(e), t = e.target, hk = t.dataset && t.dataset.h, el = cur(), scale = $('#cv').getBoundingClientRect().width / SW_;
+  if (hk && el) {
+    drag = { mode: hk === 'rot' ? 'rot' : 'size', h: hk, p0: p, o: { x: el.x, y: el.y, w: el.w, h: el.h, rot: el.rot }, scale, id: el.id };
+  } else {
+    const hit = hitTest(p); const was = selId; selId = hit ? hit.id : null;
+    if (hit) drag = { mode: 'move', p0: p, o: { x: hit.x, y: hit.y }, scale, id: hit.id };
+    if (was !== selId) { renderPanel(); renderLayers(); }
+  }
+  if (drag) { drag.moved = false; $('#cv').setPointerCapture(e.pointerId); } draw();
+}
+function pmove(e) {
+  if (!drag) return; const p = toDesign(e), el = design.elements.find(x => x.id === drag.id); if (!el) return;
+  const dx = p.x - drag.p0.x, dy = p.y - drag.p0.y; if (!drag.moved && Math.hypot(dx, dy) * drag.scale < 3) return; drag.moved = true;
+  if (drag.mode === 'move') {
+    let nx = drag.o.x + dx, ny = drag.o.y + dy;
+    if (!e.altKey) [nx, ny] = snapMove(el, nx, ny, drag.scale); else guides = [];
+    el.x = r1(nx); el.y = r1(ny);
+  } else if (drag.mode === 'rot') {
+    const cx = drag.o.x + drag.o.w / 2, cy = drag.o.y + drag.o.h / 2; let a = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI + 90;
+    if (e.shiftKey) a = Math.round(a / 15) * 15; else { const n = Math.round(a / 45) * 45; if (Math.abs(a - n) < 3) a = n; }
+    el.rot = ((Math.round(a * 10) / 10 % 360) + 360) % 360;
+  } else {
+    const o = drag.o, th = o.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs, k = drag.h;
+    const sx = k.includes('e') ? 1 : k.includes('w') ? -1 : 0, sy = k.includes('s') ? 1 : k.includes('n') ? -1 : 0;
+    let nw = sx ? o.w + sx * lx : o.w, nh = sy ? o.h + sy * ly : o.h;
+    if ((e.shiftKey || el.type === 'logo' || el.type === 'sponsor') && sx && sy) { const ar = o.w / o.h, f = Math.max(nw / o.w, nh / o.h); nw = o.w * f; nh = o.w * f / ar; }
+    nw = Math.max(10, nw); nh = Math.max(el.type === 'line' ? o.h : 10, nh);
+    const csx = sx * (nw - o.w) / 2, csy = sy * (nh - o.h) / 2, ccx = o.x + o.w / 2 + csx * cs - csy * sn, ccy = o.y + o.h / 2 + csx * sn + csy * cs;
+    el.w = r1(nw); el.h = r1(nh); el.x = r1(ccx - nw / 2); el.y = r1(ccy - nh / 2);
+  }
+  syncGeom(el); draw();
+}
+function pup(e) {
+  if (!drag) return; const moved = drag.moved; drag = null; guides = [];
+  if (moved) { const i = design.elements.findIndex(x => x.id === selId); if (i >= 0) design.elements[i] = mk(design.elements[i]); commit(); }
+  try { $('#cv').releasePointerCapture(e.pointerId); } catch (x) { } renderPanel(); draw();
+}
+function syncGeom(el) { document.querySelectorAll('#panel [data-p]').forEach(i => { const k = i.dataset.p; if (['x', 'y', 'w', 'h', 'rot'].includes(k) && document.activeElement !== i) i.value = r1(el[k]); }); }
+
+/* ---------- panels ---------- */
+const field = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
+const numF = (label, p, v, min, max, step = 1) => field(label, `<input type="number" data-p="${p}" value="${r1(v)}" min="${min}" max="${max}" step="${step}">`);
+const selF = (label, p, v, opts) => field(label, `<select data-p="${p}">${opts.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(v) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`);
+const chkF = (label, p, v) => `<label class="chk"><input type="checkbox" data-p="${p}" ${v ? 'checked' : ''}> <span>${label}</span></label>`;
+function colorF(label, p, val, nullable) {
+  const mode = val === null ? 'none' : (val && val[0] === '$') ? val : 'custom';
+  const opts = (nullable ? `<option value="none" ${mode === 'none' ? 'selected' : ''}>None</option>` : '') + TOKEN_FIELDS.map(([k, l]) => `<option value="$${k}" ${mode === '$' + k ? 'selected' : ''}>Style: ${esc(l)}</option>`).join('') + `<option value="custom" ${mode === 'custom' ? 'selected' : ''}>Custom color</option>`;
+  return `<div class="fld"><span>${label}</span><div class="colrow"><select data-p="${p}" data-ck="mode" aria-label="${label}">${opts}</select><input type="color" data-p="${p}" data-ck="hex" value="${hex6(SD.resolve(val, tpl.colors, '#888888'))}" ${mode === 'custom' ? '' : 'hidden'} aria-label="${label} custom color"></div></div>`;
+}
+const FONT_OPTS = Object.entries(FONTS).map(([k, v]) => [k, v[0]]);
+function elPanel(el) {
+  let h = `<div class="sec"><h3>${TYPE_LABEL[el.type]}</h3>${field('Name in the layers list', `<input type="text" data-p="name" maxlength="40" value="${esc(el.name)}" placeholder="${esc(TYPE_LABEL[el.type])}">`)}</div>`;
+  if (el.type === 'text') {
+    h += `<div class="sec">${field('Text', `<textarea id="txt" data-p="text" maxlength="2000">${esc(el.text)}</textarea>`)}
+      <p class="hint">Click a variable to add it where the cursor is. It is replaced by the hole’s own information on every sign.</p>
+      <div class="chips">${SD.VARS.map(v => `<button type="button" class="chip" data-var="${v[0]}" title="${esc(v[1] + ', for example: ' + v[2])}">${esc(v[1])}</button>`).join('')}</div></div>
+      <div class="sec">${selF('Font', 'font', el.font, [['', 'Same as the template'], ...FONT_OPTS])}
+      <div class="grid2">${numF('Size', 'size', el.size, 6, 400)}${numF('Line height', 'lineH', el.lineH, .8, 2.2, .05)}</div>
+      <div class="grid2">${selF('Weight', 'weight', el.weight, [[700, 'Bold'], [400, 'Regular']])}${selF('Align', 'align', el.align, [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])}</div>
+      <div class="grid2">${selF('Vertical', 'valign', el.valign, [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])}${numF('Padding', 'pad', el.pad, 0, 200)}</div>
+      ${colorF('Color', 'color', el.color)}
+      ${chkF('Italic', 'italic', el.italic)}${chkF('Wrap long lines', 'wrap', el.wrap)}
+      ${selF('When the text is too long', 'fit', el.fit, [['none', 'Let it overflow'], ['shrink', 'Shrink the text to fit the box']])}</div>`;
+  }
+  if (el.type === 'rect' || el.type === 'ellipse') h += `<div class="sec">${colorF('Fill', 'fill', el.fill, true)}${colorF('Outline', 'stroke', el.stroke, true)}${numF('Outline thickness', 'strokeW', el.strokeW, 0, 80)}${el.type === 'rect' ? numF('Corner rounding', 'radius', el.radius, 0, 1000) : ''}</div>`;
+  if (el.type === 'line') h += `<div class="sec">${colorF('Color', 'stroke', el.stroke)}${numF('Thickness', 'strokeW', el.strokeW, .5, 80, .5)}${chkF('Dashed', 'dash', el.dash)}</div>`;
+  if (el.type === 'image') h += `<div class="sec">${el.src ? '' : '<p class="hint">No picture chosen yet.</p>'}<label class="btn small">${el.src ? 'Change picture' : 'Choose picture'}<input type="file" class="vh" accept="image/*" data-imgpick="1"></label>${selF('Fit', 'fitMode', el.fitMode, [['contain', 'Show all of it'], ['cover', 'Fill the box and crop']])}</div>`;
+  if (el.type === 'map') h += `<div class="sec"><p class="hint">Basket Weaver draws each hole here, turned so the tee is at the bottom. The compass goes in the corner of this box. Set the colors in the Template tab.</p>${numF('Corner rounding', 'radius', el.radius, 0, 500)}</div>`;
+  if (el.type === 'logo') h += `<div class="sec"><p class="hint">The course logo from Basket Weaver is drawn inside this box, kept in proportion. Nothing is drawn when no logo is set.</p></div>`;
+  if (el.type === 'sponsor') h += `<div class="sec"><p class="hint">The sponsor logo is drawn here when the template or hole shows one. It is drawn above everything else.</p></div>`;
+  h += `<div class="sec"><div class="grid2">${numF('X', 'x', el.x, -2000, 4000)}${numF('Y', 'y', el.y, -2000, 4000)}${numF('Width', 'w', el.w, 1, 4000)}${numF('Height', 'h', el.h, 1, 4000)}</div>`;
+  if (el.type !== 'map') h += numF('Rotation (degrees)', 'rot', el.rot, 0, 360, .5) + field('Opacity', `<input type="range" data-p="opacity" min="0" max="100" value="${Math.round(el.opacity * 100)}">`);
+  h += selF('Show this element', 'hideIfEmpty', el.hideIfEmpty, SD.HIDE_IF);
+  if (el.hideIfEmpty) h += `<p class="hint">Here in the designer it always shows. On a sign it is left out when that information is missing.</p>`;
+  h += `</div><div class="sec"><div class="btnrow"><button class="btn small" data-act="front">To front</button><button class="btn small" data-act="up">Forward</button><button class="btn small" data-act="down">Backward</button><button class="btn small" data-act="back">To back</button></div><div class="btnrow"><button class="btn small" data-act="dup">Duplicate</button><button class="btn small danger" data-act="del">Delete</button></div></div>`;
+  return h;
+}
+function tplPanel() {
+  const c = tpl.colors;
+  return `<div class="sec"><p class="hint">These colors are the “style colors” that elements can use, so one design can be re-colored in Basket Weaver by switching the style there. Changes here only apply to this template.</p>
+    ${field('Start from a color style', `<select data-t="preset">${tpl.preset === 'custom' ? '<option value="custom" selected>Custom</option>' : ''}${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${k === tpl.preset ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>`)}
+    <div class="cgrid">${COLOR_LIST.map(([k, l]) => `<label class="fld"><span>${esc(l)}</span><input type="color" data-tc="${k}" value="${hex6(c[k])}"></label>`).join('')}</div></div>
+    <div class="sec">${field('Default font', `<select data-t="font">${FONT_OPTS.map(o => `<option value="${o[0]}" ${o[0] === tpl.font ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`)}
+    <div class="grid2">${field('Par label', `<input type="text" data-t="parLabel" maxlength="12" value="${esc(tpl.parLabel)}">`)}${field('Length label', `<input type="text" data-t="distLabel" maxlength="12" value="${esc(tpl.distLabel)}">`)}</div>
+    <p class="hint">Use them in a text as the variables “Par label” and “Length label”.</p>
+    <label class="chk"><input type="checkbox" data-t="showDistance" ${tpl.showDistance ? 'checked' : ''}> <span>Show the distance on signs</span></label></div>
+    <div class="sec"><h3>On the map</h3>
+    <label class="chk"><input type="checkbox" data-t="showCompass" ${tpl.showCompass ? 'checked' : ''}> <span>Compass in the map corner</span></label>
+    <label class="chk"><input type="checkbox" data-t="flightDash" ${tpl.opts.flightDash ? 'checked' : ''}> <span>Dashed flight line</span></label>
+    <label class="chk"><input type="checkbox" data-t="showArrow" ${tpl.opts.showArrow ? 'checked' : ''}> <span>Arrowhead on the flight line</span></label>
+    <label class="chk"><input type="checkbox" data-t="showLengths" ${tpl.opts.showLengths ? 'checked' : ''}> <span>Length labels on flight lines</span></label>
+    <label class="chk"><input type="checkbox" data-t="effect" ${tpl.effect === 'treasure' ? 'checked' : ''}> <span>Treasure-map paper effect</span></label>
+    <p class="hint">The compass and paper effect show up in Basket Weaver, not in this preview.</p></div>`;
+}
+function dataPanel() {
+  const f = (k, l, area) => field(l, area ? `<textarea data-s="${k}" maxlength="400">${esc(sample[k])}</textarea>` : `<input type="text" data-s="${k}" maxlength="80" value="${esc(sample[k])}">`);
+  return `<div class="sec"><p class="hint">Sample information for this preview only. On a real sign the variables take each hole’s own number, par, distance, name and notes, and the course’s title, logo and footer.</p>
+    <div class="grid2">${f('number', 'Hole number')}${f('par', 'Par')}</div>${f('distance', 'Distance with unit, such as 112 m')}${f('name', 'Hole name')}${f('notes', 'Notes', true)}${f('title', 'Sign title (course name)')}${f('footer', 'Footer text')}
+    <label class="chk"><input type="checkbox" id="showvars" ${showVars ? 'checked' : ''}> <span>Show the variable names instead of the sample text</span></label></div>
+    <div class="sec"><h3>Variables</h3><ul class="hint" style="padding-left:18px;margin:4px 0">${SD.VARS.map(v => `<li><code>{{${v[0]}}}</code> ${esc(v[1])}</li>`).join('')}</ul></div>`;
+}
+function renderPanel() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const el = cur(), p = $('#panel');
+  p.innerHTML = tab === 'tpl' ? tplPanel() : tab === 'data' ? dataPanel() : el ? elPanel(el) : `<p class="hint">Click an element on the sign, or in the layers list, to change it. Add new ones with the buttons on the left.</p><p class="hint">Text can use variables such as <code>{{number}}</code> and <code>{{par}}</code>, so the same design fits every hole. Colors can follow the template’s color style.</p><p class="hint">Keep one <b>Hole map</b> element: that is where Basket Weaver draws each hole.</p>`;
+}
+function renderLayers() {
+  $('#layers').innerHTML = design.elements.slice().reverse().map(el => `<li class="${el.id === selId ? 'on' : ''}" data-id="${el.id}"><button class="lname" data-act="pick"><b style="display:inline-block;width:20px;text-align:center">${TYPE_ICON[el.type]}</b> ${esc(labelOf(el))}</button><button class="ib" data-act="lup" title="Forward">↑</button><button class="ib" data-act="ldown" title="Backward">↓</button><button class="ib" data-act="ldel" title="Delete">×</button></li>`).join('') || '<li class="hint">Nothing yet</li>';
+}
+function renderAll() { renderPanel(); renderLayers(); $('#tname').value = tpl.name; draw(); }
+
+/* ---------- events ---------- */
+function numericProp(p) { return ['x', 'y', 'w', 'h', 'rot', 'size', 'lineH', 'pad', 'strokeW', 'radius', 'weight'].includes(p); }
+function onField(e, final) {
+  const t = e.target, p = t.dataset.p; if (!p || !cur()) return;
+  let v;
+  if (t.dataset.ck === 'mode') { const m = t.value; v = m === 'none' ? null : m === 'custom' ? hex6(SD.resolve(cur()[p], tpl.colors, '#888888')) : m; if (final) { patchEl({ [p]: v }); commit(); renderPanel(); draw(); } return; }
+  if (t.dataset.ck === 'hex') v = t.value;
+  else if (t.type === 'checkbox') v = t.checked;
+  else if (p === 'opacity') v = (parseFloat(t.value) || 0) / 100;
+  else if (numericProp(p)) { v = parseFloat(t.value); if (!isFinite(v)) return; }
+  else v = t.value;
+  patchEl({ [p]: v }); draw(); if (p === 'name') renderLayers(); if (p === 'text') renderLayers();
+  if (final) { commit(); if (['hideIfEmpty', 'fit'].includes(p)) renderPanel(); } else commitSoon();
+}
+function onTplField(e, final) {
+  const t = e.target, k = t.dataset.t, c = t.dataset.tc, s = t.dataset.s;
+  if (s) { sample[s] = t.value; draw(); persist(); return; }
+  if (c) { tpl.colors[c] = t.value; if (tpl.preset !== 'custom') { tpl.preset = 'custom'; } draw(); if (final) { commit(); renderPanel(); } else commitSoon(); return; }
+  if (!k) return;
+  if (k === 'preset') { const p = PRESETS[t.value]; if (!p) return; tpl.preset = t.value; tpl.colors = { ...p.colors }; tpl.fairwayOpacity = p.opacity; tpl.opts = { flightDash: true, showArrow: false, showLengths: false, ...(p.opts || {}) }; if (p.opts && p.opts.effect) tpl.effect = p.opts.effect; else tpl.effect = 'none'; if (p.opts && 'showCompass' in p.opts) tpl.showCompass = p.opts.showCompass; if (p.layout && FONTS[p.layout.font]) tpl.font = p.layout.font; commit(); renderAll(); return; }
+  if (['flightDash', 'showArrow', 'showLengths'].includes(k)) tpl.opts[k] = t.checked;
+  else if (k === 'effect') tpl.effect = t.checked ? 'treasure' : 'none';
+  else if (t.type === 'checkbox') tpl[k] = t.checked;
+  else tpl[k] = t.value;
+  draw(); final ? commit() : commitSoon();
+}
+function insertVar(key) {
+  const ta = $('#txt'); if (!ta) return; const s = ta.selectionStart ?? ta.value.length, e2 = ta.selectionEnd ?? s, ins = '{{' + key + '}}';
+  ta.value = ta.value.slice(0, s) + ins + ta.value.slice(e2); ta.focus(); ta.setSelectionRange(s + ins.length, s + ins.length);
+  onField({ target: ta }, true);
+}
+function pickImage(file) {
+  if (!file) return; const rd = new FileReader();
+  rd.onload = () => {
+    const url = String(rd.result);
+    const done = src => { if (!src || src.length > 690000) { toast('That picture is too large. Use a smaller one.'); return; } const el = cur(); if (el && el.type === 'image') { patchEl({ src }); } else addEl('image', { src }); commit(); renderAll(); };
+    if (/^data:image\/svg/.test(url)) return done(url);
+    const im = new Image(); im.onload = () => {
+      const m = Math.min(1, 1100 / Math.max(im.width, im.height)), cvs = document.createElement('canvas'); cvs.width = Math.max(1, Math.round(im.width * m)); cvs.height = Math.max(1, Math.round(im.height * m));
+      cvs.getContext('2d').drawImage(im, 0, 0, cvs.width, cvs.height);
+      let out = cvs.toDataURL('image/png'); if (out.length > 600000) out = cvs.toDataURL('image/jpeg', .85);
+      if (out.length > 690000) { cvs.width = Math.round(cvs.width / 2); cvs.height = Math.round(cvs.height / 2); cvs.getContext('2d').drawImage(im, 0, 0, cvs.width, cvs.height); out = cvs.toDataURL('image/jpeg', .8); }
+      done(out);
+    }; im.onerror = () => toast('That file isn’t a picture the browser can read.'); im.src = url;
+  };
+  rd.readAsDataURL(file);
+}
+
+$('#addbar').innerHTML = ['text', 'rect', 'ellipse', 'line', 'image', 'map', 'logo', 'sponsor'].map(t => `<button class="btn" data-add="${t}"><span class="ic">${TYPE_ICON[t]}</span>${TYPE_LABEL[t]}</button>`).join('');
+$('#starter').innerHTML += Object.entries(STARTERS).map(([k, v]) => `<option value="${k}">${esc(v[0])}</option>`).join('');
+$('#addbar').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const t = b.dataset.add; if (t === 'image') { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => { selId = null; pickImage(f.files[0]); }; f.click(); } else addEl(t); });
+$('#layers').addEventListener('click', e => {
+  const li = e.target.closest('li[data-id]'), b = e.target.closest('[data-act]'); if (!li || !b) return; const id = li.dataset.id, act = b.dataset.act;
+  if (act === 'pick') { selId = id; tab = 'el'; renderAll(); } else if (act === 'ldel') delEl(id);
+  else { selId = id; arrange(act === 'lup' ? 'up' : 'down'); }
+});
+$('#panel').addEventListener('click', e => {
+  const v = e.target.closest('[data-var]'); if (v) { insertVar(v.dataset.var); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'del') delEl(selId); else if (a === 'dup') dupEl(); else arrange(a);
+});
+$('#panel').addEventListener('input', e => { if (e.target.dataset.p) onField(e, false); else if (e.target.dataset.s || e.target.dataset.tc || e.target.dataset.t) onTplField(e, false); });
+$('#panel').addEventListener('change', e => {
+  const t = e.target; if (t.dataset.imgpick) { pickImage(t.files[0]); t.value = ''; return; }
+  if (t.id === 'showvars') { showVars = t.checked; draw(); return; }
+  if (t.dataset.p) onField(e, true); else if (t.dataset.s) { onTplField(e, true); } else if (t.dataset.tc || t.dataset.t) onTplField(e, true);
+});
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; renderPanel(); });
+$('#tname').addEventListener('input', e => { tpl.name = e.target.value; commitSoon(); });
+$('#undo').onclick = undo; $('#redo').onclick = redo; $('#save').onclick = saveTemplate;
+$('#openfile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
+$('#starter').addEventListener('change', e => { const k = e.target.value; e.target.value = ''; if (!k) return; if (design.elements.length && !confirm('Replace the current design with this starting layout?')) return; loadStarter(k); commit(); renderAll(); });
+$('#zin').onclick = () => { zoom = clampN((parseFloat($('#zl').textContent) / 100) * 1.2, .1, 3); applyZoom(); };
+$('#zout').onclick = () => { zoom = clampN((parseFloat($('#zl').textContent) / 100) / 1.2, .1, 3); applyZoom(); };
+$('#zfit').onclick = () => { zoom = 0; applyZoom(); };
+window.addEventListener('resize', () => { if (!zoom) applyZoom(); });
+const cv = $('#cv'); cv.addEventListener('pointerdown', pdown); cv.addEventListener('pointermove', pmove); cv.addEventListener('pointerup', pup); cv.addEventListener('pointercancel', pup);
+cv.addEventListener('dblclick', e => { const el = hitTest(toDesign(e)); if (el && el.type === 'text') { selId = el.id; tab = 'el'; renderAll(); const t = $('#txt'); if (t) { t.focus(); t.select(); } } });
+document.addEventListener('keydown', e => {
+  const tg = e.target && e.target.matches ? e.target : document.body, typing = tg.matches('input:not([type=checkbox]):not([type=range]):not([type=color]),textarea') || tg.isContentEditable;
+  const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (mod && key === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && key === 'y' && !typing) { e.preventDefault(); redo(); return; }
+  if (mod && key === 's') { e.preventDefault(); saveTemplate(); return; }
+  if (typing || tg.tagName === 'SELECT') return;
+  const el = cur(); if (!el) return;
+  if (mod && key === 'd') { e.preventDefault(); dupEl(); return; }
+  if (key === 'delete' || key === 'backspace') { e.preventDefault(); delEl(el.id); return; }
+  if (key === 'escape') { selId = null; renderAll(); return; }
+  if (key === ']') { arrange(e.shiftKey ? 'front' : 'up'); return; }
+  if (key === '[') { arrange(e.shiftKey ? 'back' : 'down'); return; }
+  const st = e.shiftKey ? 10 : 1, mv = { arrowleft: [-st, 0], arrowright: [st, 0], arrowup: [0, -st], arrowdown: [0, st] }[key];
+  if (mv) { e.preventDefault(); patchEl({ x: el.x + mv[0], y: el.y + mv[1] }); syncGeom(cur()); draw(); commitSoon(); }
+});
+window.addEventListener('beforeunload', () => { commit(); try { localStorage.setItem(KEY, JSON.stringify({ design, tpl, sample })); } catch (e) { } });
+
+/* ---------- start ---------- */
+if (!loadSaved()) { loadStarter('banner'); last = snap(); }
+last = snap(); renderAll(); applyZoom(); histBtns();
+</script>
+</body>
+</html>
