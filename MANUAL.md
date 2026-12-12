@@ -80,11 +80,12 @@ Each hole shows the course image if there is one. In the **Aerial image** card y
 2. Stand on the tee pad and tap **Mark tee here**. The tee is the anchor point for everything else on the hole.
 3. Record what you like, in any order:
    - **Flight path** or **OB line**: tap to start, walk the line, tap again to stop. Record as many lines as you want.
-   - **Basket**, **Tree**, **Mando** and **Drop zone**: stand on the spot and tap. Marking the basket while a flight path is recording ends the path there.
+   - **Basket**, **Tree**, **Mando**, **Drop zone** and **OB point**: stand on the spot and tap, then keep still for 10 seconds while the button turns from red to green. Marking the basket while a flight path is recording ends the path there.
+   - **OB point**: mark it at an important spot along an OB line, such as a corner. On import the OB line passes exactly through it and is only simplified between such points. OB points with no recorded line near them are joined, in the order you marked them, into an OB line.
 4. Tap **Save GPX file**. The file is named after the track plus the date and time, for example `Hole_5_20261205_143012.gpx`, so an older survey is never overwritten. Without a name the file starts with `survey`. After a save the name is cleared. Use **Undo last** for mistakes. Tap **Discard everything** before the next hole.
 5. Move the `.gpx` file to your computer. In the app, open the hole, choose a **Line detail** in the **Survey from GPS** card, click **Add GPS survey** and pick the file. Everything becomes normal, editable elements. Line detail sets how closely flight paths and OB lines follow your walk: **Simple** keeps very few points, **Medium** (the default) keeps the main bends, **Detailed** and **As recorded** keep almost everything. If a line looks too rough, undo and add the file again with a higher level.
 
-If the hole already has a tee and a basket, the survey is turned and scaled so its tee and basket land on them, and they are not duplicated. On an empty hole the tee, basket and the rest are added at their true scale with north up. Older files with a single trail still work and become a flight path.
+The **Placement** setting decides how the survey is laid on the hole. **Keep north up** (the default) keeps the orientation you recorded, so the hole lies on the map the way it lies on the ground. Its tee goes on the hole’s tee, or at the centre of an empty hole. The sign still turns the hole so the tee is at the bottom. **Fit to the tee and basket on this map** turns and scales the survey so its tee and basket land on the ones already drawn (for example when you traced the hole on an aerial image), and they are not duplicated. Older files with a single trail still work and become a flight path.
 
 The tracker needs location permission and a secure (https) page. Your marks are kept on the phone until you discard them.
 

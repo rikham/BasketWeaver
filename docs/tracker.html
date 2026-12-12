@@ -60,6 +60,7 @@
 <div class="card" id="walkCard" hidden>
   <h2>2. Walk and record</h2>
   <p>Tap a line to start, walk it, then tap again to stop. You can record as many lines as you like.</p>
+  <p><b>Lines are less precise than marked spots.</b> Walking records a point every second or so without stopping, so each one is a single GPS fix with no averaging, and it wobbles by several metres, especially under trees. A marked spot is averaged over 10 seconds of standing still. For OB lines, mark an <b>OB point</b> at each corner or important spot. The line is then pulled through those exact points.</p>
   <div class="grid">
     <button id="flightBtn">Flight path</button>
     <button id="obBtn">OB line</button>
@@ -68,12 +69,13 @@
 
 <div class="card" id="markCard" hidden>
   <h2>3. Mark a spot</h2>
-  <p>Stand on it and tap. Keep still while the button turns from red to green (10 seconds), so the position can be averaged. Tap again to cancel. Marking the basket while a flight path is recording ends the path there.</p>
+  <p>Stand on it and tap. Keep still while the button turns from red to green (10 seconds), so the position can be averaged. Tap again to cancel. Marking the basket while a flight path is recording ends the path there. Mark an OB point at an important spot along an OB line, such as a corner. The line then passes exactly through it.</p>
   <div class="grid">
     <button data-mark="basket">Basket</button>
     <button data-mark="tree">Tree</button>
     <button data-mark="mando">Mando</button>
     <button data-mark="dz">Drop zone</button>
+    <button data-mark="obpoint">OB point</button>
   </div>
 </div>
 
@@ -95,7 +97,7 @@
 (() => {
   const $ = id => document.getElementById(id), KEY = 'basketweaver:survey';
   const MAX_ACC = 20, GOOD_ACC = 8, MIN_MOVE = 1.5;          // meters: refuse poor fixes, show a green dot, ignore jitter
-  const NAMES = { tee: 'Tee', basket: 'Basket', tree: 'Tree', mando: 'Mando', dz: 'Drop zone', flight: 'Flight path', ob: 'OB line' };
+  const NAMES = { tee: 'Tee', basket: 'Basket', tree: 'Tree', mando: 'Mando', dz: 'Drop zone', obpoint: 'OB point', flight: 'Flight path', ob: 'OB line' };
   let watch = null, lock = null;
   let fixes = [];                       // recent good fixes, for averaging a marked spot
   let coarse = 0;                       // fixes in a row that were 100 m or worse

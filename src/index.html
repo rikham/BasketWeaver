@@ -1536,6 +1536,11 @@ const GPS_DETAIL = {
 };
 let gpsDetail = 'medium';
 try { const v = localStorage.getItem('basketweaver:gpsdetail'); if (GPS_DETAIL[v]) gpsDetail = v; } catch (e) { }
+/* Placement of a survey: 'north' keeps the recorded orientation (north is up on the map, as on the ground), anchored on the hole’s tee;
+   'fit' turns and scales it so its tee and basket land on the ones already on the map. */
+const GPS_ORIENT = { north: 'Keep north up (as recorded)', fit: 'Fit to the tee and basket on this map' };
+let gpsOrient = 'north';
+try { const v = localStorage.getItem('basketweaver:gpsorient'); if (GPS_ORIENT[v]) gpsOrient = v; } catch (e) { }
 async function importGpxFlight(file) {
   const h = curHole(); if (!h || S.readOnly) return;
   let doc; try { doc = new DOMParser().parseFromString(await file.text(), 'application/xml'); } catch (e) { doc = null; }
@@ -1555,30 +1560,51 @@ async function importGpxFlight(file) {
   // placement: GPS tee -> map tee (or the origin), turned and scaled so the GPS basket meets the map basket
   const t0 = mapTee ? mapTee.pts[0] : [0, 0], g0 = gT || [0, 0];
   let c = 1, sn = 0, note = '';
-  if (mapBasket && gT && gB) {
+  const fit = gpsOrient === 'fit';
+  if (fit && mapBasket && gT && gB) {
     const v = [gB[0] - gT[0], gB[1] - gT[1]], w = [mapBasket.pts[0][0] - t0[0], mapBasket.pts[0][1] - t0[1]], vl = Math.hypot(v[0], v[1]), wl = Math.hypot(w[0], w[1]);
     if (vl > 5 && wl > 1) { const sc = wl / vl; c = sc * (v[0] * w[0] + v[1] * w[1]) / (vl * wl); sn = sc * (v[0] * w[1] - v[1] * w[0]) / (vl * wl); if (Math.abs(sc - 1) > .25) note = ' The GPS length differed from the map by ' + Math.round(Math.abs(sc - 1) * 100) + '%.'; }
-  } else if (!mapBasket) note = ' The survey keeps its true scale and points north up.';
+  } else if (!fit || !mapBasket) note = ' North is up, as recorded.';
   const M = m => { const x = m[0] - g0[0], y = m[1] - g0[1]; return [f3(t0[0] + c * x - sn * y), f3(t0[1] + sn * x + c * y)]; };
+  // keeping north up, the survey’s basket can end up away from a basket that is already on the map
+  const basketOff = !fit && mapBasket && gB && Math.hypot(M(gB)[0] - mapBasket.pts[0][0], M(gB)[1] - mapBasket.pts[0][1]) > 8;
+  if (basketOff) note += ' The surveyed basket is ' + Math.round(Math.hypot(M(gB)[0] - mapBasket.pts[0][0], M(gB)[1] - mapBasket.pts[0][1])) + ' m from the basket on the map. Choose “Fit to the tee and basket on this map” to line them up.';
   const simp = (pts, tol, max) => { let r = simplifyPts(pts, tol); let t = tol; while (r.length > max && t < 60) r = simplifyPts(pts, t *= 1.3); return r; };
+  const simpPinned = (pts, pinIdx, tol, max) => {
+    const cut = [...new Set([0, ...pinIdx, pts.length - 1])].sort((a, b) => a - b); let t = tol, out;
+    do { out = []; for (let i = 0; i < cut.length - 1; i++) { const seg = simplifyPts(pts.slice(cut[i], cut[i + 1] + 1), t); out.push(...(i ? seg.slice(1) : seg)); } t *= 1.3; } while (out.length > max && t < 60);
+    return out;
+  };
   const add = [], made = {};
   const push = (type, pts, props) => { add.push({ id: uid(), type, pts, props: { ...startProps(type), ...(props || {}) } }); made[type] = (made[type] || 0) + 1; };
-  const teeP = mapTee ? mapTee.pts[0] : gT ? M(gT) : null, basketP = mapBasket ? mapBasket.pts[0] : gB && (gBasket || flight0) ? M(gB) : null;
+  const teeP = mapTee ? mapTee.pts[0] : gT ? M(gT) : null, basketP = mapBasket && !basketOff ? mapBasket.pts[0] : gB && (gBasket || flight0) ? M(gB) : null;
   if (!mapTee && gTee) {
     const toward = gBasket ? toM(gBasket) : flight0 ? toM(flight0.q[Math.min(3, flight0.q.length - 1)]) : null;
     let angle = 0; if (toward) { const d = M(toward); angle = Math.round((Math.atan2(d[1] - teeP[1], d[0] - teeP[0]) * 180 / Math.PI + 90 + 360) % 360); }
     push('tee', [teeP], { angle });
   }
   if (!mapBasket && gBasket) push('basket', [M(toM(gBasket))]);
+  const obPins = spots.filter(w => w.type === 'obpoint').map(w => toM(w.q));
   for (const l of lines) {
     let pts = l.q.map(toM);
     if (l.type === 'flight') {
       pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(M);
       if (teeP) pts[0] = [...teeP];
-      if (basketP && (gBasket || mapBasket)) pts[pts.length - 1] = [...basketP];
+      if (basketP && (gBasket || mapBasket || flight0)) pts[pts.length - 1] = [...basketP];
       push('flight', pts);
-    } else push('ob', simp(pts, ...GPS_DETAIL[gpsDetail].ob).map(M));
+    } else {
+      // OB points marked along the line are kept exactly: the line is simplified between them, never across them.
+      const pinIdx = [];
+      for (const q of obPins) {
+        let bi = -1, bd = 15; pts.forEach((a, i) => { const d = Math.hypot(a[0] - q[0], a[1] - q[1]); if (d < bd) { bd = d; bi = i; } });
+        if (bi >= 0) { pts[bi] = [...q]; q.used = true; if (!pinIdx.includes(bi)) pinIdx.push(bi); }
+      }
+      push('ob', simpPinned(pts, pinIdx, ...GPS_DETAIL[gpsDetail].ob).map(M));
+    }
   }
+  // OB points with no recorded OB line near them: join them, in the order they were marked, into an OB line
+  const loose = obPins.filter(q => !q.used);
+  if (loose.length >= 2 && !lines.some(l => l.type === 'ob')) push('ob', loose.map(M));
   for (const w of spots) if (['tree', 'mando', 'dz'].includes(w.type)) push(w.type, [M(toM(w.q))]);
   if (!add.length) { setStatus('Nothing new to add from that file.'); return; }
   pushHist(h);
@@ -2469,7 +2495,7 @@ function renderSide(force) {
     <label class="fld"><span>Notes</span><textarea rows="3" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
   </section>`;
 
-  if (!ro) html += `<section class="card"><h2>Survey from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. It can hold the tee, basket, flight paths, OB lines, trees, mandos and drop zones. If this hole already has a tee and basket, the survey is fitted between them.</p><label class="fld"><span>Line detail</span><select data-gpsdetail>${Object.entries(GPS_DETAIL).map(([k, v]) => `<option value="${k}" ${k === gpsDetail ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label><p class="meta">How closely flight paths and OB lines follow the recorded walk. Choose it before adding the file. To try another level, undo, then add the file again.</p><div class="btnrow"><label class="btn small">Add GPS survey<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
+  if (!ro) html += `<section class="card"><h2>Survey from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. It can hold the tee, basket, flight paths, OB lines, trees, mandos and drop zones. If this hole already has a tee and basket, the survey is fitted between them.</p><label class="fld"><span>Line detail</span><select data-gpsdetail>${Object.entries(GPS_DETAIL).map(([k, v]) => `<option value="${k}" ${k === gpsDetail ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label><p class="meta">How closely flight paths and OB lines follow the recorded walk. Choose it before adding the file. To try another level, undo, then add the file again.</p><label class="fld"><span>Placement</span><select data-gpsorient>${Object.entries(GPS_ORIENT).map(([k, v]) => `<option value="${k}" ${k === gpsOrient ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><p class="meta">Keeping north up shows the hole the way it lies on the ground. The sign still turns it so the tee is at the bottom.</p><div class="btnrow"><label class="btn small">Add GPS survey<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
 
   if (!ro || effBg(h)) html += aerialCardHTML(h, ro, dis);
   if (!ro) html += `<div class="btnrow"><button class="btn danger" data-act="delhole">${delHoleArmed ? 'Click again to delete hole ' + esc(h.number) : 'Delete hole'}</button></div>`;
@@ -2545,9 +2571,10 @@ side.addEventListener('change', e => { if (e.target.matches('[data-act="hsponsor
 side.addEventListener('change', e => { if (e.target.matches('[data-act="sponsorfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addSponsor(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="logofile"]')) { const f = e.target.files && e.target.files[0]; if (f) addLogo(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="gpxfile"]')) { const f = e.target.files && e.target.files[0]; if (f) importGpxFlight(f); e.target.value = ''; } });
+side.addEventListener('change', e => { if (e.target.matches('[data-gpsorient]') && GPS_ORIENT[e.target.value]) { gpsOrient = e.target.value; try { localStorage.setItem('basketweaver:gpsorient', gpsOrient); } catch (err) { } } });
 side.addEventListener('change', e => { if (e.target.matches('[data-gpsdetail]') && GPS_DETAIL[e.target.value]) { gpsDetail = e.target.value; try { localStorage.setItem('basketweaver:gpsdetail', gpsDetail); } catch (err) { } } });
 side.addEventListener('change', e => {
-  if (e.target.matches('[data-gpsdetail],[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="hsponsorfile"],[data-act="gpxfile"]')) return;
+  if (e.target.matches('[data-gpsdetail],[data-gpsorient],[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="hsponsorfile"],[data-act="gpxfile"]')) return;
   if (e.target.matches('[data-act="bgfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addBackground(f); e.target.value = ''; return; }
   if (e.target.matches('[type=checkbox],[type=radio],select')) onPanelInput(e);
 });
