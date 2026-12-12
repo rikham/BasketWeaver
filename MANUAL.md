@@ -7,8 +7,8 @@ Basket Weaver makes disc golf hole maps, tee signs and a course map. It is one f
 1. **Open the app.** Download `index.html` from the `docs` folder and double-click it, or open the published page.
 2. **Name your course.** Click the course name in the top bar and type it.
 3. **Add a course image (optional but recommended).** Open the **Course** tab, then **Add image** in the panel on the right. Use a screenshot or aerial photo of the whole course. Pick **Set scale** in the panel, click two points a known distance apart (for example a tee and a basket), type the distance and click **Apply scale**.
-4. **Add a hole.** Click **Add hole**. A tee and a basket appear. Drag them into place, or draw over the image.
-5. **Draw the hole.** On the **Map** tab pick the **Flight path** tool and click from the tee to the basket. Double-click to finish. Add OB lines, mandos, trees and so on from the toolbar.
+4. **Add a hole.** Click **Add hole**. The hole starts empty. Pick the **Tee pad** and **Basket** tools and click to place them, or add a GPS survey (see below).
+5. **Draw the hole.** On the **Map** tab pick the **Flight path** tool and click from the tee to the basket. Click the basket to end the path there, or double-click to finish anywhere else. Add OB lines, mandos, trees and so on from the toolbar.
 6. **Fill in the details.** In the panel on the right set the hole number, par and notes. The distance comes from the flight path unless you type one.
 7. **Make the sign.** Open the **Sign** tab. The map turns so the tee is at the bottom and the basket at the top. Pick a look in **Template editor**, add your logo and title, then **Save sign as PNG**.
 8. **Back up.** Open **Files → Export this course** and keep the file somewhere safe. Your work is also saved in the browser, but a backup file is the only copy that survives clearing browser data.
@@ -43,9 +43,11 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 | --- | --- |
 | Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Click a white dot (it turns yellow) and press Delete, or double-click it, to remove that point. With no point picked, Delete removes the whole item. To work on several items at once, hold Shift and drag a box around them (anything fully inside is picked), Shift-click items to add or remove them, press Ctrl+A or use **Select all**. Drag any picked item to move them all together; Delete removes them all, and Undo brings them back in one step. |
 | Measure distance (2) | Click points along the way you want to measure; the length of each step and the total show on the map and in the panel. Double-click to finish, then click to start a new measurement. Esc clears it. It works on holes and on the course map, and adds nothing to the map: it is never saved or exported. |
-| Tee pad (T) | A tee. Set its direction, color and label in the panel. |
+| Tee pad (T) | A tee. Set its direction, color and label in the panel. With **Point along the flight path** ticked (the default), a tee turns to point along a flight path that starts on it, when you draw the path, edit its first points, move the tee, add a GPS survey or tick the box. Changing the **Throwing direction** yourself unticks it, so your direction is kept. Tick it again to follow the path. |
 | Basket (B) | A basket with a 10 m circle. A second circle is optional. |
-| Flight path (F) | The line from tee to basket. Points snap to the tee and basket, and the ends follow them when you move the tee or basket. Untick “Follow the tee and basket when they move” in the panel, or drag an end away, to disconnect it. Shows length and an optional fairway corridor. |
+| Flight path (F) | The line from tee to basket. Points snap to the tee, basket and landing zones, clicking the basket or a landing zone ends the path there, and the ends follow them when you move the tee or basket. Untick “Follow the tee and basket when they move” in the panel, or drag an end away, to disconnect it. Shows length and an optional fairway corridor. |
+| Landing zone (L) | Where a disc is expected to land. Flight paths snap to it and follow it when you move it, so draw one path from the tee to the landing zone and another from it to the basket. The hole distance adds the paths together, and the fairway corridor runs on through the landing zone as one: it widens from the first tee to the last basket, using the width settings of the first and last path. Set its size, color, label and tinted area in the panel. Drag the label and distance text on the map to move it as one; **Reset position** puts it back. Tick **Show distance from the tee** to print the distance to it, measured along the flight paths that lead there. |
+| Distance marker (E) | A small marker that shows its distance from the tee, for example one every 50 m along the flight path. Click on the flight path: the marker snaps onto it, and the tool stays active so you can drop several (pick Select when done). The distance is measured along the path, adding earlier paths when it runs on through a landing zone. Choose **To the basket** in the panel for the distance still to go. A marker away from any path shows the straight-line distance. |
 | Mando (M) | A mandatory marker. Point its arrow the way the disc must pass. |
 | Drop zone (D) | A drop zone marker. |
 | Direction arrow (A) | For example the way to the next tee. |
@@ -101,7 +103,7 @@ Shows every hole over the course image.
 - **Show from the holes**: choose what to show from the holes: hole numbers, tees, baskets, basket circles, flight paths and their lengths, fairway corridors, and other element types.
 - **Save course map as PNG** in the top bar exports the course map.
 
-Tip: set the scale of the course image first. New holes are placed in the middle of the image, and holes you drew before the course image existed start at one spot, so use Move holes once to place them.
+Tip: set the scale of the course image first. New holes start empty, and holes you drew before the course image existed start at one spot, so use Move holes once to place them.
 
 ## The Sign tab
 

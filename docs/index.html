@@ -615,7 +615,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <body>
 <div class="app">
   <header class="top">
-    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.20.1-alpha (fa7763d)">v0.20.1-alpha</div></div>
+    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.22.0-alpha (c363b3e)">v0.22.0-alpha</div></div>
     <div class="coursemenu" id="courseMenuWrap" hidden>
       <button type="button" class="btn" id="courseMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="courseMenu">Files<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu" id="courseMenu" role="menu" aria-label="Files" hidden></div>
@@ -790,9 +790,10 @@ registerType({
   type: 'tee', label: 'Tee pad', key: 't', kind: 'point', angleKeys: ['angle'],
   icon: '<rect x="8.5" y="3" width="7" height="18" rx="1.5" fill="currentColor"/><path d="M12 6l-2 3h4z" fill="var(--panel)"/>',
   hint: 'Click to place the tee pad, then set its direction in the panel.',
-  defaults: { angle: 0, color: '#3a3f3c', label: '', size: 1 },
+  defaults: { angle: 0, color: '#3a3f3c', label: '', size: 1, alignFlight: true },
   fields: [
     { key: 'angle', label: 'Throwing direction', type: 'range', min: 0, max: 359, step: 1, unit: '°' },
+    { key: 'alignFlight', label: 'Point along the flight path', type: 'checkbox', rerender: true },
     { key: 'size', label: 'Size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
     { key: 'color', label: 'Tee color', type: 'swatch', options: ['#3a3f3c', '#c0392b', '#2e6fd1', '#e9e9e4', '#d9a21b', '#3dd6a0'] },
     { key: 'label', label: 'Label (e.g. Long tee)', type: 'text' },
@@ -849,6 +850,16 @@ registerType({
   },
 });
 
+/* Flight paths that run on from each other through a landing zone form one chain: the paths before f and after f. */
+function flightChain(h, f) {
+  const out = { before: [], after: [] }; if (!h || !f) return out;
+  const flights = h.elements.filter(e => e.type === 'flight' && e.pts.length >= 2 && props(e).style === props(f).style), lzAt = q => h.elements.some(e => e.type === 'lz' && dist(e.pts[0], q) < .05);
+  const used = new Set([f]); let cur = f, nxt;
+  while (lzAt(cur.pts[0]) && (nxt = flights.find(x => !used.has(x) && dist(x.pts[x.pts.length - 1], cur.pts[0]) < .05))) { used.add(nxt); out.before.unshift(nxt); cur = nxt; }
+  cur = f;
+  while (lzAt(cur.pts[cur.pts.length - 1]) && (nxt = flights.find(x => !used.has(x) && dist(x.pts[0], cur.pts[cur.pts.length - 1]) < .05))) { used.add(nxt); out.after.push(nxt); cur = nxt; }
+  return out;
+}
 registerType({
   type: 'flight', label: 'Flight path', key: 'f', kind: 'line',
   icon: '<path d="M5 20C5 11 17 13 18 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 6.5 18.5 3.5 19.5 8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -870,19 +881,24 @@ registerType({
   renderUnder(el, ctx) {
     const p = props(el); if (!p.fairway || el.pts.length < 2) return '';
     const smp = samplePath(el.pts, p.curved !== false, false), n = smp.length, L = polyLen(smp); if (L <= 0) return '';
-    const w0 = Math.max(.25, num(p.wStart, 3) / 2), w1 = Math.max(.25, num(p.wEnd, 18) / 2), left = [], right = [];
+    // paths joined through a landing zone share one corridor: it widens over the whole chain, from the first tee to the last basket
+    const hole = ctx.hole, orig = hole && !ctx.draft ? hole.elements.find(e => e.id === el.id) : null, ch = orig ? flightChain(hole, orig) : { before: [], after: [] };
+    const plen = f => polyLen(samplePath(f.pts, props(f).curved !== false, false)), off = ch.before.reduce((a, f) => a + plen(f), 0), tot = off + L + ch.after.reduce((a, f) => a + plen(f), 0);
+    const pf = props(ch.before[0] || el), pl = props(ch.after.length ? ch.after[ch.after.length - 1] : el);
+    const w0 = Math.max(.25, num(pf.wStart, 3) / 2), w1 = Math.max(.25, num(pl.wEnd, 18) / 2), left = [], right = [];
     let acc = 0;
     for (let i = 0; i < n; i++) {
       if (i) acc += dist(smp[i - 1], smp[i]);
       const a = smp[Math.min(i + 1, n - 1)], b = smp[Math.max(i - 1, 0)];
       let dx = a[0] - b[0], dy = a[1] - b[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-      const w = w0 + (w1 - w0) * Math.pow(acc / L, 1.7), [x, y] = smp[i];
+      const w = w0 + (w1 - w0) * Math.pow((off + acc) / tot, 1.7), [x, y] = smp[i];
       left.push([x + dy * w, y - dx * w]); right.push([x - dy * w, y + dx * w]);
     }
     const P = q => f3(q[0]) + ' ' + f3(q[1]);
     const d = 'M' + left.map(P).join(' L') + ' L' + right.reverse().map(P).join(' L') + ' Z';
     const col = ctx.theme ? ctx.theme.fairway : '#ffffff', op = ctx.theme ? ctx.theme.fairwayOpacity : .2, e = smp[n - 1];
-    return `<g opacity="${op}" fill="${col}"><path d="${d}"/><circle cx="${f3(e[0])}" cy="${f3(e[1])}" r="${f3(w1)}"/></g>`;
+    const wEndHere = w0 + (w1 - w0) * Math.pow((off + L) / tot, 1.7); // the rounded end only where the corridor really ends, not at a landing zone
+    return `<g opacity="${op}" fill="${col}"><path d="${d}"/>${ch.after.length ? '' : `<circle cx="${f3(e[0])}" cy="${f3(e[1])}" r="${f3(wEndHere)}"/>`}</g>`;
   },
   render(el, ctx) {
     const { k } = ctx, tm = ctx.theme, p = props(el), pts = el.pts; if (pts.length < 2) return '';
@@ -897,6 +913,99 @@ registerType({
     const mid = pointAtLen(smp, L / 2), nx = -Math.sin(mid.ang), ny = Math.cos(mid.ang);
     const parts = [p.label, p.showLength !== false && (!tm || tm.lengths) ? fmt(L) : ''].filter(Boolean);
     if (parts.length) s += txt(mid.pt[0] + nx * 14 * k, mid.pt[1] + ny * 14 * k, parts.join(', '), k, { size: 12 });
+    return s;
+  },
+});
+
+/* A landing zone: where a disc is expected to come down on the way to the basket. Flight paths snap to it, so a hole can run
+   tee to landing zone and then on to the basket. Clicking one while drawing a flight path ends the path there. */
+/* Distance from the tee to a landing zone: along the flight path that ends there (and the paths leading into it), else in a straight line. */
+function lzDistance(h, lz) {
+  if (!h || !lz) return null;
+  const flights = h.elements.filter(e => e.type === 'flight' && props(e).style !== 'alt' && e.pts.length >= 2), len = f => polyLen(samplePath(f.pts, props(f).curved !== false, false));
+  let f = flights.find(x => dist(x.pts[x.pts.length - 1], lz.pts[0]) < .05);
+  if (f) {
+    const used = new Set([f]); let total = len(f), prev;
+    while ((prev = flights.find(x => !used.has(x) && dist(x.pts[x.pts.length - 1], f.pts[0]) < .05))) { used.add(prev); total += len(prev); f = prev; }
+    return total;
+  }
+  const t = h.elements.find(e => e.type === 'tee'); return t ? dist(t.pts[0], lz.pts[0]) : null;
+}
+registerType({
+  type: 'lz', label: 'Landing zone', key: 'l', kind: 'point',
+  icon: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.4 2.6"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
+  hint: 'Click to place a landing zone. Flight paths snap to it: draw one from the tee to the landing zone, and another on to the basket.',
+  defaults: { label: '', color: '#ffffff', size: 1, fill: true, showDist: false },
+  fields: [
+    { key: 'label', label: 'Label (e.g. Landing)', type: 'text' },
+    { key: 'size', label: 'Size', type: 'range', min: .3, max: 5, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#ff7ab6', '#5ec8ff', '#ff8a3d', '#e5484d'] },
+    { key: 'fill', label: 'Tinted area', type: 'checkbox' },
+    { key: 'showDist', label: 'Show distance from the tee', type: 'checkbox' },
+  ],
+  hitRadius: (el, { k }) => Math.max(2, 13 * k) * clamp(num(props(el).size, 1), .3, 5) + 3 * k,
+  render(el, ctx) {
+    const { k } = ctx, p = props(el), [x, y] = el.pts[0], r = Math.max(2, 13 * k) * clamp(num(p.size, 1), .3, 5), col = safeColor(th(ctx, 'flight', p.color, '#ffffff'), '#ffffff');
+    let s = `<g>${p.fill !== false ? `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(r)}" fill="${col}" fill-opacity=".3"/>` : ''}`;
+    s += `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(Math.max(.4, 3 * k))}" fill="${col}" stroke="#1b1b1b" stroke-width="${f3(k)}"/></g>`;
+    // the hole is looked up by id so the distance stays right on the course map and on rotated signs
+    const d = p.showDist ? lzDistance(ctx.hole, (ctx.hole && ctx.hole.elements.find(e => e.id === el.id)) || el) : null;
+    const parts = [p.label, d != null ? fmt(d) : ''].filter(Boolean);
+    // the label and distance are one block that can be dragged anywhere around the zone. labDx and labDy are in the zone’s own units (1 = the size
+    // of a 13 px zone circle, whose size follows the zoom once it hits its 2 m minimum), so the text keeps its place next to the zone at every zoom
+    const u = Math.max(2 / 13, k);
+    if (parts.length) s += `<g data-labdrag="1" style="cursor:move">${txt(x + num(p.labDx, 0) * u, y + r + (11 + num(p.labDy, 0)) * u, parts.join(', '), k, { size: 11 })}</g>`;
+    return s;
+  },
+});
+
+/* The point of a flight path closest to q (within tol meters), and how far along that path it lies. */
+function nearestOnFlight(h, q, tol) {
+  let best = null;
+  for (const f of h.elements) {
+    if (f.type !== 'flight' || props(f).style === 'alt' || f.pts.length < 2) continue;
+    const smp = samplePath(f.pts, props(f).curved !== false, false); let acc = 0;
+    for (let i = 1; i < smp.length; i++) {
+      const a = smp[i - 1], b = smp[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, sl = Math.sqrt(l2);
+      const t = l2 ? clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2, 0, 1) : 0, pt = [a[0] + dx * t, a[1] + dy * t], d = dist(pt, q);
+      if (d <= tol && (!best || d < best.d)) best = { f, pt, d, along: acc + sl * t };
+      acc += sl;
+    }
+  }
+  return best;
+}
+/* What a distance marker reads: along the flight path it sits on (counting the paths before it through landing zones), from the tee
+   or, if chosen, what is left to the basket. Off the line, the straight-line distance. */
+function markerDistance(h, el) {
+  if (!h || !el) return null;
+  const p = props(el), toBasket = p.from === 'basket', hit = nearestOnFlight(h, el.pts[0], 10);
+  if (hit) {
+    const ch = flightChain(h, hit.f), len = f => polyLen(samplePath(f.pts, props(f).curved !== false, false));
+    const off = ch.before.reduce((a, f) => a + len(f), 0), total = off + len(hit.f) + ch.after.reduce((a, f) => a + len(f), 0), along = off + hit.along;
+    return toBasket ? total - along : along;
+  }
+  const o = h.elements.find(e => e.type === (toBasket ? 'basket' : 'tee'));
+  return o ? dist(o.pts[0], el.pts[0]) : null;
+}
+registerType({
+  type: 'dmark', label: 'Distance marker', key: 'e', kind: 'point', sticky: true,
+  icon: '<path d="M12 3v7M12 14v7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 12h3.5M16.5 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  hint: 'Click on the flight path to drop a marker that shows the distance from the tee. Place as many as you like, then pick Select.',
+  defaults: { label: '', color: '#ffffff', size: 1, from: 'tee' },
+  fields: [
+    { key: 'from', label: 'Distance', type: 'select', options: [['tee', 'From the tee'], ['basket', 'To the basket']] },
+    { key: 'label', label: 'Extra text (optional)', type: 'text' },
+    { key: 'size', label: 'Size', type: 'range', min: .5, max: 4, step: .1, unit: '×', remember: true },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#f2c230', '#ff7ab6', '#5ec8ff', '#ff8a3d', '#e5484d'] },
+  ],
+  hitRadius: (el, { k }) => Math.max(2, 9 * k) * clamp(num(props(el).size, 1), .5, 4) + 3 * k,
+  render(el, ctx) {
+    const { k } = ctx, p = props(el), [x, y] = el.pts[0], sz = clamp(num(p.size, 1), .5, 4), col = safeColor(p.color, '#ffffff');
+    // the hole is looked up by id so the distance stays right on the course map and on rotated signs
+    const d = markerDistance(ctx.hole, (ctx.hole && ctx.hole.elements.find(e => e.id === el.id)) || el);
+    const text = [p.label, d != null ? fmt(Math.max(0, d)) : ''].filter(Boolean).join(', ');
+    let s = `<circle cx="${f3(x)}" cy="${f3(y)}" r="${f3(Math.max(.5, 4.5 * k * sz))}" fill="${col}" stroke="#1b1b1b" stroke-width="${f3(1.3 * k)}"/>`;
+    if (text) s += txt(x, y - 12 * k * sz, text, k, { size: 12 * sz, fill: col });
     return s;
   },
 });
@@ -1319,10 +1428,7 @@ const sortHoles = () => S.holes.sort((a, b) => holeInt(a.number) - holeInt(b.num
 function newHole(n, c = [0, 0]) {
   return {
     id: uid('h'), number: holeNum(n), par: 3, name: '', notes: '', distOverride: null, bg: null, updatedAt: Date.now(), sign: { rot: 0, zoom: 1, dx: 0, dy: 0 },
-    elements: [
-      { id: uid(), type: 'tee', pts: [[c[0], c[1] + 45]], props: { ...startProps('tee'), angle: 0 } },
-      { id: uid(), type: 'basket', pts: [[c[0], c[1] - 45]], props: startProps('basket') },
-    ],
+    elements: [], // a new hole starts empty: you draw the tee and basket, or add a GPS survey
   };
 }
 function sanitizeEl(e) {
@@ -1377,8 +1483,14 @@ function sanitizeCmap(o) {
 }
 function holeDistance(h) {
   if (h.distOverride != null) return h.distOverride;
-  const fp = h.elements.find(e => e.type === 'flight' && props(e).style !== 'alt' && e.pts.length >= 2);
-  if (fp) return polyLen(samplePath(fp.pts, props(fp).curved !== false, false));
+  const mains = h.elements.filter(e => e.type === 'flight' && props(e).style !== 'alt' && e.pts.length >= 2), len = f => polyLen(samplePath(f.pts, props(f).curved !== false, false));
+  if (mains.length) {
+    // paths that run on from each other through a landing zone count together
+    const tee = h.elements.find(e => e.type === 'tee'), first = (tee && mains.find(f => dist(f.pts[0], tee.pts[0]) < .05)) || mains[0], used = new Set([first]);
+    let total = len(first), end = first.pts[first.pts.length - 1], next;
+    while ((next = mains.find(f => !used.has(f) && dist(f.pts[0], end) < .05))) { used.add(next); total += len(next); end = next.pts[next.pts.length - 1]; }
+    return total;
+  }
   const t = h.elements.find(e => e.type === 'tee'), b = h.elements.find(e => e.type === 'basket');
   return t && b ? dist(t.pts[0], b.pts[0]) : null;
 }
@@ -2034,6 +2146,7 @@ async function importGpxFlight(file) {
   if (!add.length) { setStatus('Nothing new to add from that file.'); return; }
   pushHist(h);
   for (const e of add) h.elements.push(e);
+  realignTees(h, h.elements.filter(e => e.type === 'tee'));
   S.selId = add[add.length - 1].id; persist(h);
   renderSide(true); renderHolesList(); render();
   const names = { tee: 'tee', basket: 'basket', flight: 'flight path', ob: 'OB line', tree: 'tree', mando: 'mando', dz: 'drop zone' };
@@ -2556,19 +2669,42 @@ const screenPt = e => { const r = svg.getBoundingClientRect(); return { x: e.cli
 /* Flight path ends that sit on a tee (start) or basket (end) move with it, unless the path has “Follow” switched off.
    Dragging an end away from the tee or basket disconnects it; dragging it back onto one snaps it on again. */
 function linkedEnds(h, el) {
-  const out = []; if (!h || !el || (el.type !== 'tee' && el.type !== 'basket')) return out;
+  const out = []; if (!h || !el || (el.type !== 'tee' && el.type !== 'basket' && el.type !== 'lz')) return out;
   for (const f of h.elements) {
     if (f.type !== 'flight' || props(f).linked === false) continue;
-    const i = el.type === 'tee' ? 0 : f.pts.length - 1;
-    if (dist(f.pts[i], el.pts[0]) < 0.05) out.push({ f, i });
+    // a tee is where a path starts, a basket where one ends, and a landing zone can be either
+    const ends = el.type === 'tee' ? [0] : el.type === 'basket' ? [f.pts.length - 1] : [0, f.pts.length - 1];
+    for (const i of ends) if (dist(f.pts[i], el.pts[0]) < 0.05) out.push({ f, i });
   }
   return out;
+}
+/* A tee points the way the flight path leaves it: its throwing direction follows the first few meters of a flight path that starts on it.
+   Runs when a flight path is drawn or its start is edited, when a tee moves, after a GPS survey, and when the tee’s “Point along the flight path” box is ticked. With the box unticked the tee keeps the direction you set. */
+function alignTee(h, tee) {
+  if (!h || !tee || tee.type !== 'tee' || props(tee).alignFlight === false) return false;
+  for (const f of h.elements) {
+    if (f.type !== 'flight' || f.pts.length < 2 || dist(f.pts[0], tee.pts[0]) > .05) continue;
+    const smp = samplePath(f.pts, Types.flight.shape ? Types.flight.shape(f).curved : !!props(f).curved, false), L = polyLen(smp); if (L < 1) continue;
+    const q = pointAtLen(smp, Math.min(6, L)).pt, angle = Math.round((Math.atan2(q[1] - tee.pts[0][1], q[0] - tee.pts[0][0]) * 180 / Math.PI + 90 + 360) % 360);
+    if (tee.props.angle === angle) return false;
+    tee.props.angle = angle; return true;
+  }
+  return false;
+}
+function realignTees(h, els) {
+  let any = false;
+  for (const e of els || []) {
+    if (!e) continue;
+    if (e.type === 'tee') any = alignTee(h, e) || any;
+    else if (e.type === 'flight' && e.pts.length) for (const t of h.elements) if (t.type === 'tee' && dist(t.pts[0], e.pts[0]) < .05) any = alignTee(h, t) || any;
+  }
+  return any;
 }
 function snapPt(wp) {
   const h = curHole(); if (!h) return wp;
   const lim = 14 / S.view.s;
   let best = null, bd = lim;
-  for (const el of h.elements) if (el.type === 'tee' || el.type === 'basket') { const d = dist(el.pts[0], wp); if (d < bd) { bd = d; best = el.pts[0]; } }
+  for (const el of h.elements) if (el.type === 'tee' || el.type === 'basket' || el.type === 'lz') { const d = dist(el.pts[0], wp); if (d < bd) { bd = d; best = el.pts[0]; } }
   return best ? [best[0], best[1]] : wp;
 }
 svg.addEventListener('pointerdown', e => {
@@ -2614,6 +2750,7 @@ svg.addEventListener('pointerdown', e => {
     if (g) {
       const id = g.dataset.id; S.selV = null; clearMulti();
       if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
+      if (!S.readOnly && t.closest('[data-labdrag]')) { const el = selEl(); if (el) { gesture = { ...base, type: 'labdrag', orig: { x: num(props(el).labDx, 0), y: num(props(el).labDy, 0) } }; return; } }
       if (!S.readOnly && t.closest('[data-numbadge]')) {
         const el = selEl(); if (el) { gesture = { ...base, type: 'numdrag', orig: props(el).numDx !== undefined ? { x: num(props(el).numDx, 0), y: num(props(el).numDy, 0) } : teeNumDefault(el, 1 / S.view.s) }; return; }
       }
@@ -2649,6 +2786,7 @@ svg.addEventListener('pointermove', e => {
     if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; h.elements.forEach(x => x.id === el.id && (x.pts = g.orig.map(p => p.slice()))); pushRaw(h, snap(h)); g.moved = true; }
     const dx = wp[0] - g.start[0], dy = wp[1] - g.start[1];
     el.pts = g.orig.map(p => [p[0] + dx, p[1] + dy]);
+    if (el.type === 'dmark') { const hit = nearestOnFlight(h, el.pts[0], 14 / S.view.s); if (hit) el.pts[0] = hit.pt; }
     for (const L of g.links || []) L.f.pts[L.i] = [el.pts[0][0], el.pts[0][1]];
     render(); updateDerived(); return;
   }
@@ -2687,6 +2825,11 @@ svg.addEventListener('pointermove', e => {
     if (!g.moved && Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return;
     g.moved = true; g.hole.cnum = { x: f3(g.orig.x + (wp[0] - g.start[0]) / g.rk), y: f3(g.orig.y + (wp[1] - g.start[1]) / g.rk) }; render(); return;
   }
+  if (g.type === 'labdrag') {
+    const el = selEl(); if (!el) return;
+    if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; pushHist(h); g.moved = true; }
+    const kk = Math.max(2 / 13, 1 / S.view.s); el.props.labDx = f3(g.orig.x + (wp[0] - g.start[0]) / kk); el.props.labDy = f3(g.orig.y + (wp[1] - g.start[1]) / kk); render(); return;
+  }
   if (g.type === 'numdrag') {
     const el = selEl(); if (!el) return;
     if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; pushHist(h); g.moved = true; }
@@ -2717,11 +2860,11 @@ function endPointer(e, cancelled) {
     }
     render(); return;
   }
-  if (g.type === 'mmove') { if (g.moved) { persist(h); updateDerived(); renderHolesList(); } render(); return; }
+  if (g.type === 'mmove') { if (g.moved) { realignTees(h, multiEls()); persist(h); updateDerived(); renderHolesList(); } render(); return; }
   if (g.type === 'maybe' && g.swallow) return;
   if (g.type === 'maybe') handleClick(toWorld(screenPt(e)), screenPt(e));
   else if (g.type === 'holemove' || g.type === 'cnumdrag') { if (g.moved) { persist(g.hole); if (g.type === 'cnumdrag') renderSide(true); } }
-  else if ((g.type === 'move' || g.type === 'vertex' || g.type === 'bgmove' || g.type === 'numdrag') && g.moved) { persist(h); updateDerived(); renderHolesList(); if (g.type === 'numdrag') renderSide(true); }
+  else if ((g.type === 'move' || g.type === 'vertex' || g.type === 'bgmove' || g.type === 'numdrag' || g.type === 'labdrag') && g.moved) { if (g.type === 'move' || (g.type === 'vertex' && g.idx <= 1)) realignTees(h, [selEl()]); persist(h); updateDerived(); renderHolesList(); if (g.type === 'numdrag' || g.type === 'labdrag' || g.type === 'move' || g.type === 'vertex') renderSide(true); }
   render();
 }
 svg.addEventListener('pointerup', e => endPointer(e, false));
@@ -2744,13 +2887,16 @@ function handleClick(wp, sp) {
   const def = Types[S.tool]; if (!def) return;
   if (def.kind === 'point') {
     pushHist(h);
-    const el = { id: uid(), type: def.type, pts: [wp], props: startProps(def.type) };
+    const onLine = def.type === 'dmark' ? nearestOnFlight(h, wp, 14 / S.view.s) : null;
+    const el = { id: uid(), type: def.type, pts: [onLine ? onLine.pt : wp], props: startProps(def.type) };
     if (def.type === 'tee') { const b = h.elements.find(x => x.type === 'basket'); if (b) el.props.angle = Math.round((Math.atan2(b.pts[0][1] - wp[1], b.pts[0][0] - wp[0]) * 180 / Math.PI + 90 + 360) % 360); }
     h.elements.push(el); S.selId = el.id; persist(h);
     if (!def.sticky) setTool('select');
     renderSide(true); renderHolesList(); render(); return;
   }
   const now = performance.now(), p = def.type === 'flight' ? snapPt(wp) : wp;
+  // a flight path ends when you click a basket or a landing zone
+  if (def.type === 'flight' && S.draft && S.draft.type === 'flight' && S.draft.pts.length >= 1 && p !== wp && h.elements.some(x => (x.type === 'basket' || x.type === 'lz') && dist(x.pts[0], p) < 1e-6) && dist(S.draft.pts[S.draft.pts.length - 1], p) > 1e-6) { S.draft.pts.push(p); lastClick = null; finishDraft(); return; }
   if (S.draft && lastClick && now - lastClick.t < 380 && Math.hypot(sp.x - lastClick.x, sp.y - lastClick.y) < 10) { lastClick = null; finishDraft(); return; }
   lastClick = { t: now, x: sp.x, y: sp.y };
   if (!S.draft) S.draft = { type: def.type, pts: [] };
@@ -2765,7 +2911,7 @@ function finishDraft() {
   if (pts.length >= min) {
     pushHist(h);
     const el = { id: uid(), type: d.type, pts, props: startProps(d.type) };
-    h.elements.push(el); S.selId = el.id; persist(h);
+    h.elements.push(el); realignTees(h, [el]); S.selId = el.id; persist(h);
     setTool('select');
   } else renderHint();
   renderSide(true); renderHolesList(); render();
@@ -2794,7 +2940,9 @@ function orderHTML(el, ro) {
   if (ro) return '';
   const z = zOf(el), moved = el.type === 'tee' && (num(el.props.numDx, 0) || num(el.props.numDy, 0));
   const numRow = el.type === 'tee' ? `<div class="fld"><span>Hole number badge</span><p class="meta">Drag the number on the map to move it.</p>${moved ? '<div class="btnrow"><button class="btn small" data-act="numreset">Reset position</button></div>' : ''}</div>` : '';
-  return numRow + `<div class="fld"><span>Layer order${z ? ' <output>' + (z > 0 ? 'in front' : 'behind') + '</output>' : ''}</span><div class="btnrow"><button class="btn small" data-act="tofront">Bring to front</button><button class="btn small" data-act="toback">Send to back</button>${z ? '<button class="btn small" data-act="tonormal">Normal</button>' : ''}</div></div>`;
+  const labMoved = el.type === 'lz' && (num(el.props.labDx, 0) || num(el.props.labDy, 0));
+  const labRow = el.type === 'lz' ? `<div class="fld"><span>Label and distance</span><p class="meta">Drag the text on the map to move it.</p>${labMoved ? '<div class="btnrow"><button class="btn small" data-act="labreset">Reset position</button></div>' : ''}</div>` : '';
+  return numRow + labRow + `<div class="fld"><span>Layer order${z ? ' <output>' + (z > 0 ? 'in front' : 'behind') + '</output>' : ''}</span><div class="btnrow"><button class="btn small" data-act="tofront">Bring to front</button><button class="btn small" data-act="toback">Send to back</button>${z ? '<button class="btn small" data-act="tonormal">Normal</button>' : ''}</div></div>`;
 }
 function setOrder(how) {
   const h = curHole(), el = selEl(); if (!h || !el || S.readOnly) return;
@@ -3029,6 +3177,8 @@ function onPanelInput(e) {
     else if (f.type === 'number' || f.type === 'range') { v = parseFloat(t.value); if (!isFinite(v)) return; if (f.min != null) v = Math.max(f.min, v); if (f.max != null) v = Math.min(f.max, v); }
     else v = t.value;
     el.props[f.key] = v;
+    if (el.type === 'tee' && f.key === 'alignFlight' && v) alignTee(h, el);
+    if (el.type === 'tee' && f.key === 'angle' && props(el).alignFlight !== false) { el.props.alignFlight = false; const cb = $('#side [data-k="alignFlight"]'); if (cb) cb.checked = false; } // setting the direction by hand switches the automatic alignment off
     if (f.remember) rememberProp(el.type, f.key, v);
     if (f.type === 'range') { const o = t.parentElement.querySelector('output'); if (o) o.textContent = v + (f.unit || ''); }
     persist(h); render(); updateDerived(); renderHolesList();
@@ -3093,6 +3243,7 @@ side.addEventListener('click', e => {
   else if (act === 'selall') selectAll();
   else if (act === 'deselect') { S.multi = []; renderSide(true); render(); }
   else if (act === 'measureclear') clearMeasure();
+  else if (act === 'labreset' && h && selEl()) { pushHist(h); const p = selEl().props; delete p.labDx; delete p.labDy; persist(h); renderSide(true); render(); }
   else if (act === 'numreset' && h && selEl()) { pushHist(h); const p = selEl().props; delete p.numDx; delete p.numDy; persist(h); renderSide(true); render(); }
   else if (act === 'areatool') { setTool(S.tool === 'area' ? 'select' : 'area'); renderSide(true); }
   else if (act === 'areafit') { const o = cm().frame; cm().frame = { ...fitFrame(o ? o.rot : 0, o ? o.w < o.h : false), ...(o ? { compass: o.compass, px: o.px, py: o.py, ps: o.ps } : {}) }; persist(cm()); renderSide(true); render(); }

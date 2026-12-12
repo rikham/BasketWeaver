@@ -6,7 +6,10 @@ The number comes from the `VERSION` file and is shown under the logo. The commit
 
 | Version | Commit | Date | Change |
 |---|---|---|---|
-| 0.20.1-alpha | (this commit) | 2026-12-12 | Survey: flight path no longer keeps the overshoot before the basket point the recorder adds at the end |
+| 0.22.0-alpha | (this commit) | 2026-12-12 | Landing zone object that flight paths snap to and follow; clicking a basket or landing zone ends a flight path; hole distance and fairway corridor run on through landing zones; landing zones can show their distance from the tee; new Distance marker object |
+| 0.21.0-alpha | (same commit as 0.22.0) | 2026-12-12 | The tee turns to point along a flight path that starts on it, with a “Point along the flight path” checkbox on the tee |
+| 0.20.2-alpha | (same commit as 0.22.0) | 2026-12-12 | A new hole starts empty, with no tee and basket |
+| 0.20.1-alpha | c363b3e | 2026-12-12 | Survey: flight path no longer keeps the overshoot before the basket point the recorder adds at the end |
 | 0.20.0-alpha | fa7763d | 2026-12-12 | Select several items (Shift-drag a box, Shift-click, Ctrl+A, Select all) and move or delete them together; survey flight path fits the map tee and basket and stops at the basket |
 | 0.19.0-alpha | 8bb064b | 2026-12-12 | Pick a point on a line and remove it with Delete; OB lines are white by default |
 | 0.18.1-alpha | 1b138af | 2026-12-12 | Version number under the logo; changelog |
