@@ -31,6 +31,9 @@
   li { display:flex; justify-content:space-between; padding:3px 0; }
   #msg { min-height:1.4em; color:var(--mut); font-size:.95rem; }
   #msg.bad { color:var(--bad); }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--fg); padding:18px; max-width:420px; width:calc(100% - 32px); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog p { color:var(--fg); font-size:1rem; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -81,6 +84,12 @@
   <button id="save">Save GPX file</button>
   <button id="discard" class="alt">Discard everything</button>
 </div>
+<dialog id="newDlg">
+  <p id="newDlgText"></p>
+  <button id="newSave">Save the old hole first</button>
+  <button id="newDiscard" class="alt">Discard it and start the new hole</button>
+  <button id="newCancel" class="alt">Cancel</button>
+</dialog>
 <div id="msg" role="status"></div>
 <script>
 (() => {
@@ -137,8 +146,25 @@
 
   // Tap a spot button, stand still: the button fills from red to green over 10 seconds while the position is averaged.
   // Tap it again to cancel.
-  function mark(type) {
+  // The old hole has data that was never saved and the name now says a new hole: ask what to do with it.
+  const unsavedOld = () => { const nm = (data.name || '').trim(); return !data.saved && data.owner && nm && data.owner !== nm && (data.spots.length || data.lines.length); };
+  function askNewHole() {
+    return new Promise(res => {
+      const d = $('newDlg'); let out = 'cancel';
+      $('newDlgText').textContent = 'The hole “' + data.owner + '” has not been saved. Save it before starting “' + (data.name || '').trim() + '”? Starting the new hole removes its data.';
+      const pick = v => () => { out = v; d.close(); };
+      $('newSave').onclick = pick('save'); $('newDiscard').onclick = pick('discard'); $('newCancel').onclick = pick('cancel');
+      d.onclose = () => res(out);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    });
+  }
+  async function mark(type) {
     if (cap) { if (cap.type === type) cancelCap('Cancelled.'); return; }
+    if (type === 'tee' && unsavedOld()) {
+      const ch = await askNewHole();
+      if (ch === 'cancel') { say('Cancelled. The old hole is still here.'); return; }
+      if (ch === 'save' && !(await saveFile(data.owner))) return;
+    }
     if (!fixes.length && !last) { say('No usable GPS fix yet. Wait a moment.', true); return; }
     const btn = type === 'tee' ? $('teeBtn') : document.querySelector('[data-mark="' + type + '"]');
     cap = { type, btn, label: btn.textContent, t0: Date.now(), fixes: [] };
@@ -163,10 +189,17 @@
     if (!fx.length) { say('No usable GPS fix while you waited. Try again.', true); refresh(); return; }
     let w = 0, la = 0, lo = 0; for (const q of fx) { const k = 1 / Math.max(1, q.acc) ** 2; w += k; la += q.lat * k; lo += q.lon * k; }
     const p = { lat: la / w, lon: lo / w, t: Date.now() }, best = Math.min(...fx.map(q => q.acc));
+    // Marking the tee of a new hole starts over: after a save, or when the name was changed to a different hole, the old data is removed.
+    let fresh = '';
+    if (c.type === 'tee') {
+      const nm = (data.name || '').trim();
+      if ((data.saved || (data.owner && nm && data.owner !== nm)) && (data.spots.length || data.lines.length)) { rec = null; data.spots = []; data.lines = []; fresh = ' The data from the earlier hole was removed.'; }
+      data.owner = nm; data.saved = false;
+    }
     if (c.type === 'tee' || c.type === 'basket') data.spots = data.spots.filter(s => s.type !== c.type);
     if (c.type === 'basket' && rec && rec.type === 'flight') { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); endLine(); }
     data.spots.push({ type: c.type, lat: p.lat, lon: p.lon, t: p.t }); save();
-    say(NAMES[c.type] + ' marked from ' + fx.length + ' fixes (best ' + Math.round(best) + ' m).'); refresh();
+    say(NAMES[c.type] + ' marked from ' + fx.length + ' fixes (best ' + Math.round(best) + ' m).' + fresh); refresh();
     c.btn.classList.add('done'); setTimeout(() => c.btn.classList.remove('done'), 1200);
   }
   function toggleLine(type) {
@@ -201,22 +234,24 @@
   }
 
   const esc = s => s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  function gpx() {
+  function gpx(label) {
     const ll = p => `lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}"`, tm = p => `<time>${new Date(p.t).toISOString()}</time>`;
     const wpt = data.spots.map(s => `  <wpt ${ll(s)}>${tm(s)}<name>${esc(NAMES[s.type])}</name><type>${s.type}</type></wpt>`).join('\n');
     const trk = data.lines.filter(l => l.pts.length > 1).map(l => `  <trk>\n    <name>${esc(NAMES[l.type])}</name>\n    <type>${l.type}</type>\n    <trkseg>\n${l.pts.map(p => `      <trkpt ${ll(p)}>${tm(p)}</trkpt>`).join('\n')}\n    </trkseg>\n  </trk>`).join('\n');
-    const meta = data.name ? `  <metadata><name>${esc(data.name)}</name></metadata>\n` : '';
+    const meta = label ? `  <metadata><name>${esc(label)}</name></metadata>\n` : '';
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Basket Weaver survey recorder" xmlns="http://www.topografix.com/GPX/1/1">\n${meta}${wpt}\n${trk}\n</gpx>\n`;
   }
-  async function saveFile() {
+  // forName: save the data under that hole name and leave the name field alone (used when a new hole is about to start).
+  async function saveFile(forName) {
+    const label = forName !== undefined ? forName : data.name;
     if (rec) endLine();
     const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
-    const base = (data.name || '').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'survey', name = `${base}_${stamp}.gpx`;
-    const file = new File([gpx()], name, { type: 'application/gpx+xml' });
-    const done = () => { data.name = ''; $('name').value = ''; save(); say('Saved ' + name + '. The name is cleared. Tap Discard to start the next hole.'); };
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hole survey' }); done(); return; } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Save again when ready.'); return; } }
+    const base = (label || '').trim().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'survey', name = `${base}_${stamp}.gpx`;
+    const file = new File([gpx(label)], name, { type: 'application/gpx+xml' });
+    const done = () => { data.saved = true; if (forName === undefined) { data.name = ''; $('name').value = ''; } save(); say('Saved ' + name + '.' + (forName === undefined ? ' The name is cleared. Tap Discard to start the next hole.' : '')); return true; };
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hole survey' }); return done(); } } catch (e) { if (e && e.name === 'AbortError') { say('Not shared. Tap Save again when ready.'); return false; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000); done();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); return done();
   }
   function undo() {
     if (rec) { data.lines = data.lines.filter(l => l !== rec); rec = null; }
@@ -229,6 +264,7 @@
     const okP = p => p && isFinite(p.lat) && isFinite(p.lon) && isFinite(p.t);
     data = {
       name: typeof o.name === 'string' ? o.name.slice(0, 60) : '',
+      owner: typeof o.owner === 'string' ? o.owner.slice(0, 60) : '', saved: o.saved === true,
       spots: o.spots.filter(s => s && NAMES[s.type] && okP(s)),
       lines: o.lines.filter(l => l && (l.type === 'flight' || l.type === 'ob') && Array.isArray(l.pts)).map(l => ({ type: l.type, pts: l.pts.filter(okP) }))
     };
@@ -239,7 +275,7 @@
   for (const b of document.querySelectorAll('[data-mark]')) b.onclick = () => mark(b.dataset.mark);
   $('name').value = data.name || '';
   $('name').oninput = () => { data.name = $('name').value; save(); };
-  $('save').onclick = saveFile; $('undo').onclick = undo;
+  $('save').onclick = () => saveFile(); $('undo').onclick = undo;
   $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; cancelCap(); rec = null; data = { spots: [], lines: [] }; $('name').value = ''; save(); say('Discarded.'); refresh(); };
   refresh();
   if (data.spots.length || data.lines.length) say('Your earlier marks are still here. Start the GPS to continue, or save them.');
