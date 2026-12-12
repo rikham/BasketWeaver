@@ -122,7 +122,7 @@ The template decides how every sign looks.
 
 - **Templates**: pick one of ten starting styles (including a pirate treasure map), then save your own design under a name. You can export and import templates as files.
 - **Content**: title, footer text, logo and the default sponsor logo.
-- **Layout**: info rail or classic column, which side the info sits on, header size, frame thickness, corner rounding, typeface, number size, title size, par and length labels, sign text size.
+- **Layout**: info rail (a side column) or overlay on the map (the map fills the sign; a number badge with a par and length capsule sits in a top corner, and the notes go in a card along the bottom edge), which side the info sits on, header size, frame thickness, corner rounding, typeface, number size, title size, par and length labels, sign text size.
 - **Colors and map**: fairway opacity, flight path style and arrows, aerial image on the sign, label size, map rotation (auto or north up), paper effect (the old treasure map look) and compass.
 
 The title, logo, footer and sponsor settings belong to the course. Look settings belong to the template and can be shared between courses.

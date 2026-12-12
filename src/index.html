@@ -1143,7 +1143,7 @@ function sanitizeTemplate(o) {
   t.sponsorH = clamp(num(o.sponsorH, 150), 80, 320);
   const L = (o.layout && typeof o.layout === 'object') ? o.layout : {};
   t.layout = {
-    style: L.style === 'column' ? 'column' : 'rail',
+    style: L.style === 'overlay' ? 'overlay' : 'rail', // the old classic column no longer exists: such templates get the info rail
     distLabel: String(L.distLabel ?? 'Length').slice(0, 12),
     // Templates from before the info rail: switch to the rail, with the info on the right.
     mapSide: !('style' in L) && Object.keys(L).length ? 'left' : (L.mapSide === 'right' ? 'right' : 'left'),
@@ -1233,16 +1233,50 @@ function themeOf() {
 }
 
 const SW = 924, SH = 1307;
+/* Overlay layout: no side column. A number badge with a par and length capsule sits in a top corner of the map (on the side chosen by
+   “Info position”), and the notes go in a card along the bottom edge of the map. */
+function overlayInfo(h, G, c, L, F, FS, Fa, R, fw, pfx) {
+  const B = G.map, inset = 18, right = L.mapSide !== 'right';
+  const r = clamp(86 * L.numberScale, 56, 120), bw = Math.max(3, fw * 1.3), ri = r - bw, cx = right ? B.x + B.w - inset - r : B.x + inset + r, cy = B.y + inset + r;
+  const d = holeDistance(h), tiles = [[L.parLabel, String(h.par)]];
+  if (L.showDistance && d != null) tiles.push([L.distLabel, fmt(d)]);
+  const ch = Math.min(80, r * 1.05), tw = 168, len = r + 14 + tiles.length * tw, x0 = right ? cx + r * .2 - len : cx - r * .2;
+  let s = '';
+  // capsule behind the badge
+  s += `<rect x="${f3(x0)}" y="${f3(cy - ch / 2)}" width="${f3(len)}" height="${f3(ch)}" rx="${f3(ch / 2)}" fill="${c.frame}" fill-opacity=".94"/>`;
+  tiles.forEach(([lab, val], i) => {
+    // tiles are laid out away from the badge
+    const tx = right ? cx - r - 14 - tw * (tiles.length - i - .5) : cx + r + 14 + tw * (i + .5);
+    if (lab) s += `<text x="${f3(tx)}" y="${f3(cy - ch * .23)}" font-size="${f3(fitSize(lab, F, tw - 24, 20))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" opacity=".78" text-anchor="middle" dominant-baseline="central">${esc(lab)}</text>`;
+    s += `<text x="${f3(tx)}" y="${f3(cy + (lab ? ch * .17 : 0))}" font-size="${f3(fitSize(val, F, tw - 24, tiles.length > 1 ? 40 : 46))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(val)}</text>`;
+    if (i) s += `<rect x="${f3(tx - tw / 2 - 1)}" y="${f3(cy - ch * .3)}" width="2" height="${f3(ch * .6)}" fill="${c.bandText}" opacity=".25"/>`;
+  });
+  // the badge on top
+  s += `<circle cx="${f3(cx)}" cy="${f3(cy)}" r="${f3(r - bw / 2)}" fill="${c.numberBox}" stroke="${c.frame}" stroke-width="${f3(bw)}"/>`;
+  const nsz = Math.min(fitSize(h.number, F, ri * 1.45, 150 * L.numberScale), ri * 1.15 * L.numberScale);
+  s += `<text x="${f3(cx)}" y="${f3(cy + 2)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
+  // notes card along the bottom edge
+  const notes = String(h.notes || '').trim();
+  if (notes) {
+    const ns = L.notesSize, lh = ns * 1.18, sw = Math.max(5, fw * .8), padX = sw + 18, cw = B.w - 2 * inset, rr = Math.max(0, R - 4);
+    const lines = wrapText(notes, `${ns}px ${F}`, cw - padX - 18).filter((ln, i, arr) => ln || i < arr.length - 1).slice(0, Math.max(1, Math.floor((B.h * .32) / lh)));
+    const chh = lines.length * lh + 26, y0 = B.y + B.h - inset - chh;
+    s += `<clipPath id="${pfx}oclip"><rect x="${f3(B.x + inset)}" y="${f3(y0)}" width="${f3(cw)}" height="${f3(chh)}" rx="${rr}"/></clipPath>`;
+    s += `<g clip-path="url(#${pfx}oclip)"><rect x="${f3(B.x + inset)}" y="${f3(y0)}" width="${f3(cw)}" height="${f3(chh)}" fill="${c.notesBox}" fill-opacity=".94"/><rect x="${f3(B.x + inset)}" y="${f3(y0)}" width="${f3(sw)}" height="${f3(chh)}" fill="${c.frame}"/></g>`;
+    lines.forEach((ln, i) => { if (ln) s += `<text x="${f3(B.x + inset + padX)}" y="${f3(y0 + 13 + ns * .9 + i * lh)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
+  }
+  return s;
+}
 /* Where everything sits on the sign, from the template layout. */
 function signLayout(sponsorOn, sponsorH = T.sponsorH) {
   const L = T.layout, M = 52, G = 30, bottom = SH - 49, top = L.showHeader ? L.headerH : M;
-  const colW = L.colW, mapW = SW - 2 * M - G - colW;
-  const colX = L.mapSide === 'right' ? M : M + mapW + G, mapX = L.mapSide === 'right' ? M + colW + G : M;
+  const overlay = L.style === 'overlay', colW = overlay ? 0 : L.colW, gap = overlay ? 0 : G, mapW = SW - 2 * M - gap - colW;
+  const colX = L.mapSide === 'right' ? M : M + mapW + gap, mapX = L.mapSide === 'right' && !overlay ? M + colW + gap : M;
   let mapBottom = T.footer ? bottom - 100 : bottom, colBottom = bottom, sponsor = null;
   if (sponsorOn) {
     // The sponsor takes the bottom-right corner; whatever sits there gets shorter.
-    sponsor = { x: SW - M - colW, y: bottom - sponsorH, w: colW, h: sponsorH };
-    if (L.mapSide === 'left') colBottom = sponsor.y - 18; else mapBottom = Math.min(mapBottom, sponsor.y - 18);
+    sponsor = { x: SW - M - L.colW, y: bottom - sponsorH, w: L.colW, h: sponsorH };
+    if (L.mapSide === 'left' && !overlay) colBottom = sponsor.y - 18; else mapBottom = Math.min(mapBottom, sponsor.y - 18);
   }
   return { top, bottom, colBottom, colX, colW, sponsor, map: { x: mapX, y: top, w: mapW, h: mapBottom - top }, footerX: mapX + 4, footerY: bottom - 46 };
 }
@@ -1299,23 +1333,7 @@ function signSVG(h, o = {}) {
     const center = L.titleAlign === 'center';
     s += `<text x="${f3(center ? tx + avail / 2 : tx)}" y="${f3(cy)}" font-size="${f3(ts)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle" text-anchor="${center ? 'middle' : 'start'}">${esc(title)}</text>`;
   }
-  if (L.style === 'column') {
-    const cx0 = G.colX, cw = G.colW, inner = cw - 2 * fw, mid = cx0 + cw / 2, nbH = 212;
-    s += `<rect x="${cx0}" y="${G.top}" width="${cw}" height="${G.colBottom - G.top}" rx="${R + 2}" fill="${c.frame}"/>`;
-    s += `<rect x="${cx0 + fw}" y="${G.top + fw}" width="${inner}" height="${nbH}" rx="${Math.max(0, R - 4)}" fill="${c.numberBox}"/>`;
-    const nsz = Math.min(fitSize(h.number, F, inner - 24, (String(h.number).length > 1 ? 150 : 178) * L.numberScale), nbH * .85);
-    s += `<text x="${f3(mid)}" y="${f3(G.top + fw + nbH / 2 + 2)}" font-size="${f3(nsz)}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.number}" text-anchor="middle" dominant-baseline="central">${esc(h.number)}</text>`;
-    const bandY = G.top + fw + nbH, parText = (L.parLabel ? L.parLabel + ' ' : '') + h.par;
-    s += `<text x="${f3(mid)}" y="${f3(bandY + 65)}" font-size="${f3(fitSize(parText, F, inner - 8, 74))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(parText)}</text>`;
-    const d = holeDistance(h);
-    if (L.showDistance && d != null) s += `<text x="${f3(mid)}" y="${f3(bandY + 133)}" font-size="${f3(fitSize(fmt(d), F, inner - 8, 58))}" font-weight="700" font-style="${FS}" font-family="${Fa}" fill="${c.bandText}" text-anchor="middle" dominant-baseline="central">${esc(fmt(d))}</text>`;
-    const nY = bandY + (L.showDistance ? 172 : 112) - (10 - fw), nH = G.colBottom - fw - nY;
-    if (nH > 40) {
-      s += `<rect x="${cx0 + fw}" y="${f3(nY)}" width="${inner}" height="${f3(nH)}" rx="${Math.max(0, R - 4)}" fill="${c.notesBox}"/>`;
-      const ns = L.notesSize, lhgt = ns * 1.18, maxLines = Math.max(0, Math.floor((nH - 28) / lhgt));
-      wrapText(h.notes, `${ns}px ${F}`, inner - 28).slice(0, maxLines).forEach((ln, i) => { if (ln) s += `<text x="${cx0 + fw + 14}" y="${f3(nY + 14 + ns * .9 + i * lhgt)}" font-size="${ns}" font-style="${FS}" font-family="${Fa}" fill="${c.notesText}">${esc(ln)}</text>`; });
-    }
-  } else {
+  if (L.style !== 'overlay') {
     /* Info rail: a basket-style number badge, par and length tiles, and a notes card with an accent stripe. */
     const cx0 = G.colX, cw = G.colW, mid = cx0 + cw / 2, top = G.top, rr = Math.max(0, R - 4);
     const r = Math.min(cw / 2 - 4, 118), cyB = top + r, bw = Math.max(3, fw * 1.4), ri = r - bw;
@@ -1345,7 +1363,10 @@ function signSVG(h, o = {}) {
   if (T.showAerial && o.aerial && eb) s += `<g transform="translate(${f3(tf.ox)} ${f3(tf.oy)}) scale(${f3(tf.s)})"><g transform="rotate(${f3(tf.theta)} ${f3(tf.c[0])} ${f3(tf.c[1])})"><image href="${esc(o.aerial)}" x="${f3(eb.x)}" y="${f3(eb.y)}" width="${f3(eb.w)}" height="${f3(eb.w * eb.aspect)}" opacity="${T.aerialOpacity}" preserveAspectRatio="none"/></g></g>`;
   s += `<g transform="translate(${f3(tf.ox)} ${f3(tf.oy)}) scale(${f3(tf.s)})">${elementsSVG(tf.rh.elements, ctx, null)}</g>`;
   if (aged) s += `<g filter="url(#${pfx}rough)"><rect x="${B.x + 9}" y="${B.y + 9}" width="${B.w - 18}" height="${B.h - 18}" rx="${Math.max(0, R - 6)}" fill="none" stroke="${c.title}" stroke-width="1.5"/><rect x="${B.x + 15}" y="${B.y + 15}" width="${B.w - 30}" height="${B.h - 30}" rx="${Math.max(0, R - 9)}" fill="none" stroke="${c.title}" stroke-width="3"/></g>`;
-  if (T.showCompass) s += compassRose(B.x + (T.layout.mapSide === 'right' ? B.w - 72 : 72), B.y + B.h - 78, 46, tf.theta, c);
+  if (L.style === 'overlay') s += overlayInfo(h, G, c, L, F, FS, Fa, R, fw, pfx);
+  if (T.showCompass) s += L.style === 'overlay'
+    ? compassRose(B.x + (L.mapSide === 'right' ? B.w - 72 : 72), B.y + 78, 46, tf.theta, c) // opposite the number badge
+    : compassRose(B.x + (L.mapSide === 'right' ? B.w - 72 : 72), B.y + B.h - 78, 46, tf.theta, c);
   s += `</g>`;
   if (T.footer) s += `<text x="${G.footerX}" y="${G.footerY}" font-size="26" font-family="${Fa}" fill="${c.title}" dominant-baseline="middle">${esc(T.footer)}</text>`;
   let spSvg = '';
@@ -1505,17 +1526,17 @@ function renderSignSide() {
     ${sponsorSrc() ? `${tchk('showSponsor', 'Show the sponsor logo on every sign (each hole can change this)')}${T.showSponsor ? rng('data-tp="sponsorH"', 'Sponsor area height (default)', 80, 320, 2, T.sponsorH, TP_FMT.sponsorH) + tchk('sponsorCard', 'White card behind the sponsor logo (default)') : ''}` : ''}
   </section>`;
   html += `<section class="card"><h2>Layout</h2>
-    ${sel('data-tl="style"', 'Info layout', [['rail', 'Info rail: number badge, tiles and notes'], ['column', 'Classic column']], L.style)}
+    ${sel('data-tl="style"', 'Info layout', [['rail', 'Info rail: number badge, tiles and notes'], ['overlay', 'Overlay on the map: badge, capsule and notes card']], L.style)}
     ${sel('data-tl="mapSide"', 'Info position', [['left', 'Info on the right'], ['right', 'Info on the left']], L.mapSide)}
     ${chk('data-tl="showHeader"', L.showHeader, 'Show header with title and logo')}
     ${L.showHeader ? rng('data-tl="headerH"', 'Header height', 140, 420, 2, L.headerH, TL_FMT.headerH) + sel('data-tl="titleAlign"', 'Title alignment', [['left', 'Left'], ['center', 'Centered']], L.titleAlign) + rng('data-tl="titleScale"', 'Title size', .4, 1.6, .05, L.titleScale, TL_FMT.titleScale) : ''}
-    ${rng('data-tl="colW"', 'Info column width', 180, 380, 1, L.colW, TL_FMT.colW)}
+    ${L.style === 'overlay' ? '' : rng('data-tl="colW"', 'Info column width', 180, 380, 1, L.colW, TL_FMT.colW)}
     ${rng('data-tl="frameW"', 'Frame thickness', 0, 24, 1, L.frameW, TL_FMT.frameW)}
     ${rng('data-tl="radius"', 'Corner rounding', 0, 48, 1, L.radius, TL_FMT.radius)}
     ${sel('data-tl="font"', 'Typeface', Object.entries(FONTS).map(([v, f]) => [v, f[0]]), L.font)}
     ${rng('data-tl="numberScale"', 'Hole number size', .5, 1.4, .05, L.numberScale, TL_FMT.numberScale)}
     <label class="fld"><span>Par label</span><input type="text" maxlength="12" data-tl="parLabel" value="${esc(L.parLabel)}" placeholder="Empty shows only the number" ${dis}></label>
-    ${L.style === 'rail' ? `<label class="fld"><span>Length label</span><input type="text" maxlength="12" data-tl="distLabel" value="${esc(L.distLabel)}" placeholder="Empty shows only the length" ${dis}></label>` : ''}
+    <label class="fld"><span>Length label</span><input type="text" maxlength="12" data-tl="distLabel" value="${esc(L.distLabel)}" placeholder="Empty shows only the length" ${dis}></label>
     ${chk('data-tl="showDistance"', L.showDistance, 'Show distance')}
     ${rng('data-tl="notesSize"', 'Sign text size', 16, 44, 1, L.notesSize, TL_FMT.notesSize)}
     ${rng('data-tp="padding"', 'Margin around the hole', 0, .4, .01, T.padding, TP_FMT.padding)}
