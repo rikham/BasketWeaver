@@ -15,6 +15,8 @@ then turn each hole into a printable tee sign from a shared, editable template.
 
 After changing `src/index.html`, run `node build.mjs` and commit both files.
 
+Versions: the app is in alpha, numbered `0.minor.patch-alpha` in the `VERSION` file (shown under the logo; `build.mjs` fills it in, and `src/index.html` shows `dev`). In each commit, raise the minor number for a new feature and the patch number for a fix, small change or docs edit, and add a row to `CHANGELOG.md` (the commit hash can be filled in on the next commit). Drop `-alpha` only when the final release is made.
+
 ## Testing
 
 Open `src/index.html` directly in a browser (double-click, or `start src\index.html` on Windows). No server is needed.

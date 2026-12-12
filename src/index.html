@@ -42,6 +42,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding:.5rem .85rem;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font:700 1.3rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;display:flex;align-items:center;gap:.45rem;margin-right:.25rem}
 .brand svg{width:22px;height:22px}
+.brandwrap{display:flex;flex-direction:column;gap:2px;margin-right:.25rem}
+.brandwrap .brand{margin-right:0}
+.ver{font:500 .62rem/1 "Barlow",system-ui,sans-serif;color:var(--muted,#6b7a72);opacity:.85;padding-left:calc(22px + .45rem);letter-spacing:.02em}
 .course{flex:1 1 180px;min-width:140px;max-width:340px;border:1px solid transparent;background:transparent;border-radius:6px;padding:.3rem .45rem;font-weight:600}
 .course:hover,.course:focus{border-color:var(--line);background:var(--panel-2)}
 .status{font-size:.85rem;color:var(--muted);white-space:nowrap}
@@ -203,7 +206,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <body>
 <div class="app">
   <header class="top">
-    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div>
+    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version">v__APP_VERSION__</div></div>
     <div class="coursemenu" id="courseMenuWrap" hidden>
       <button type="button" class="btn" id="courseMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="courseMenu">Files<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu" id="courseMenu" role="menu" aria-label="Files" hidden></div>
@@ -2896,6 +2899,7 @@ $('#pngBtn').addEventListener('click', async () => {
 /* ============================================================
    Start
    ============================================================ */
+{ const v = $('#appVer'); if (v && v.textContent.includes('__')) { v.textContent = 'dev'; v.title = 'Not built: this is src/index.html'; } } // the build fills in the version
 initCourses();
 loadLocal();
 loadTemplateLocal();

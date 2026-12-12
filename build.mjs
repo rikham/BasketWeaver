@@ -2,6 +2,7 @@
 // Fonts and jsPDF from src/vendor are embedded, so the result needs no internet.
 // Usage: node build.mjs      (no npm install needed)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +29,12 @@ html = html.replace(pdfTag, () => `<script>/* jsPDF 2.5.1, MIT licence */\n${pdf
 const qrTag = 'src="vendor/swish-qr.svg"';
 if (!html.includes(qrTag)) throw new Error('Swish QR image tag not found in src/index.html');
 html = html.replace(qrTag, () => 'src="data:image/svg+xml;base64,' + readFileSync(join(src, 'vendor', 'swish-qr.svg')).toString('base64') + '"');
+
+// The version number (VERSION file) goes under the logo. The short git hash, when git is available, shows as its tooltip.
+const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+let hash = ''; try { hash = execSync('git rev-parse --short HEAD', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { }
+if (!html.includes('__APP_VERSION__')) throw new Error('Version placeholder not found in src/index.html');
+html = html.replace('v__APP_VERSION__</div>', () => 'v' + version + '</div>').replace('title="Version"', () => 'title="Version ' + version + (hash ? ' (' + hash + ')' : '') + '"');
 
 // Nothing may load from the network in the built file.
 const external = html.match(/(?:src|href)="https?:\/\/[^"]+"/);
