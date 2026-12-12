@@ -615,7 +615,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 <body>
 <div class="app">
   <header class="top">
-    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.19.0-alpha (1b138af)">v0.19.0-alpha</div></div>
+    <div class="brandwrap"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#f2c230" stroke="currentColor" stroke-width="1.5"/></svg>Basket Weaver</div><div class="ver" id="appVer" title="Version 0.20.0-alpha (8bb064b)">v0.20.0-alpha</div></div>
     <div class="coursemenu" id="courseMenuWrap" hidden>
       <button type="button" class="btn" id="courseMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="courseMenu">Files<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu" id="courseMenu" role="menu" aria-label="Files" hidden></div>
@@ -1973,14 +1973,20 @@ async function importGpxFlight(file) {
   const t0 = mapTee ? mapTee.pts[0] : [0, 0], g0 = gT || [0, 0];
   let c = 1, sn = 0, note = '';
   const fit = gpsOrient === 'fit';
-  if (fit && mapBasket && gT && gB) {
+  // turn and scale that put the surveyed tee and basket on the ones drawn on the map
+  let fitCS = null;
+  if (mapBasket && gT && gB) {
     const v = [gB[0] - gT[0], gB[1] - gT[1]], w = [mapBasket.pts[0][0] - t0[0], mapBasket.pts[0][1] - t0[1]], vl = Math.hypot(v[0], v[1]), wl = Math.hypot(w[0], w[1]);
-    if (vl > 5 && wl > 1) { const sc = wl / vl; c = sc * (v[0] * w[0] + v[1] * w[1]) / (vl * wl); sn = sc * (v[0] * w[1] - v[1] * w[0]) / (vl * wl); if (Math.abs(sc - 1) > .25) note = ' The GPS length differed from the map by ' + Math.round(Math.abs(sc - 1) * 100) + '%.'; }
-  } else if (!fit || !mapBasket) note = ' North is up, as recorded.';
+    if (vl > 5 && wl > 1) { const sc = wl / vl; fitCS = [sc * (v[0] * w[0] + v[1] * w[1]) / (vl * wl), sc * (v[0] * w[1] - v[1] * w[0]) / (vl * wl), sc]; }
+  }
+  if (fit && fitCS) { c = fitCS[0]; sn = fitCS[1]; if (Math.abs(fitCS[2] - 1) > .25) note = ' The GPS length differed from the map by ' + Math.round(Math.abs(fitCS[2] - 1) * 100) + '%.'; }
+  else if (!fit || !mapBasket) note = ' North is up, as recorded.';
   const M = m => { const x = m[0] - g0[0], y = m[1] - g0[1]; return [f3(t0[0] + c * x - sn * y), f3(t0[1] + sn * x + c * y)]; };
+  // a flight path always runs from the tee to the basket on the map, scaled to the distance between them
+  const MF = fitCS ? (m => { const x = m[0] - g0[0], y = m[1] - g0[1]; return [f3(t0[0] + fitCS[0] * x - fitCS[1] * y), f3(t0[1] + fitCS[1] * x + fitCS[0] * y)]; }) : M;
   // keeping north up, the survey’s basket can end up away from a basket that is already on the map
   const basketOff = !fit && mapBasket && gB && Math.hypot(M(gB)[0] - mapBasket.pts[0][0], M(gB)[1] - mapBasket.pts[0][1]) > 8;
-  if (basketOff) note += ' The surveyed basket is ' + Math.round(Math.hypot(M(gB)[0] - mapBasket.pts[0][0], M(gB)[1] - mapBasket.pts[0][1])) + ' m from the basket on the map. Choose “Fit to the tee and basket on this map” to line them up.';
+  if (basketOff) note += ' The surveyed basket is ' + Math.round(Math.hypot(M(gB)[0] - mapBasket.pts[0][0], M(gB)[1] - mapBasket.pts[0][1])) + ' m from the basket on the map, so the other marks may sit off. The flight path was fitted between the tee and basket on the map. Choose “Fit to the tee and basket on this map” to line up everything.';
   const simp = (pts, tol, max) => { let r = simplifyPts(pts, tol); let t = tol; while (r.length > max && t < 60) r = simplifyPts(pts, t *= 1.3); return r; };
   const simpPinned = (pts, pinIdx, tol, max) => {
     const cut = [...new Set([0, ...pinIdx, pts.length - 1])].sort((a, b) => a - b); let t = tol, out;
@@ -1989,7 +1995,7 @@ async function importGpxFlight(file) {
   };
   const add = [], made = {};
   const push = (type, pts, props) => { add.push({ id: uid(), type, pts, props: { ...startProps(type), ...(props || {}) } }); made[type] = (made[type] || 0) + 1; };
-  const teeP = mapTee ? mapTee.pts[0] : gT ? M(gT) : null, basketP = mapBasket && !basketOff ? mapBasket.pts[0] : gB && (gBasket || flight0) ? M(gB) : null;
+  const teeP = mapTee ? mapTee.pts[0] : gT ? M(gT) : null, basketP = mapBasket ? mapBasket.pts[0] : gB && (gBasket || flight0) ? M(gB) : null;
   if (!mapTee && gTee) {
     const toward = gBasket ? toM(gBasket) : flight0 ? toM(flight0.q[Math.min(3, flight0.q.length - 1)]) : null;
     let angle = 0; if (toward) { const d = M(toward); angle = Math.round((Math.atan2(d[1] - teeP[1], d[0] - teeP[0]) * 180 / Math.PI + 90 + 360) % 360); }
@@ -2000,7 +2006,13 @@ async function importGpxFlight(file) {
   for (const l of lines) {
     let pts = l.q.map(toM);
     if (l.type === 'flight') {
-      pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(M);
+      // the walk can carry on past the basket and come back: the path ends where it got closest to the marked basket
+      if (gBasket) {
+        const bm = toM(gBasket); let bi = -1, bd = 25;
+        pts.forEach((a, i) => { const d = Math.hypot(a[0] - bm[0], a[1] - bm[1]); if (d < bd) { bd = d; bi = i; } });
+        if (bi >= 1) pts = pts.slice(0, bi + 1);
+      }
+      pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(MF);
       if (teeP) pts[0] = [...teeP];
       if (basketP && (gBasket || mapBasket || flight0)) pts[pts.length - 1] = [...basketP];
       push('flight', pts);
@@ -2090,7 +2102,7 @@ async function addLogo(file) {
 function snap(h) { const { id, ...rest } = h; return JSON.stringify(rest); }
 function pushRaw(h, s) { const st = S.hist[h.id] || (S.hist[h.id] = { u: [], r: [] }); st.u.push(s); if (st.u.length > 80) st.u.shift(); st.r = []; updateUndoBtns(); }
 function pushHist(h = curHole()) { if (h) pushRaw(h, snap(h)); }
-function restore(h, s) { Object.assign(h, JSON.parse(s)); if (S.selId && !h.elements.some(e => e.id === S.selId)) S.selId = null; persist(h); renderAll(true); }
+function restore(h, s) { Object.assign(h, JSON.parse(s)); if (S.selId && !h.elements.some(e => e.id === S.selId)) S.selId = null; S.multi = S.multi.filter(id => h.elements.some(e => e.id === id)); persist(h); renderAll(true); }
 function undo() { const h = curHole(), st = h && S.hist[h.id]; if (S.readOnly || !st || !st.u.length) return; st.r.push(snap(h)); restore(h, st.u.pop()); }
 function redo() { const h = curHole(), st = h && S.hist[h.id]; if (S.readOnly || !st || !st.r.length) return; st.u.push(snap(h)); restore(h, st.r.pop()); }
 function updateUndoBtns() { const h = curHole(), st = h && S.hist[h.id]; $('#undoBtn').disabled = S.readOnly || !st || !st.u.length; $('#redoBtn').disabled = S.readOnly || !st || !st.r.length; }
@@ -2315,7 +2327,7 @@ function renderEl(el, ctx, sel) {
 function renderUnder(el, ctx) { const d = Types[el.type]; if (!d || !d.renderUnder) return ''; try { return d.renderUnder(el, ctx); } catch (e) { return ''; } }
 function elementsSVG(list, ctx, selId) {
   const sorted = list.slice().sort((a, b) => zOf(a) - zOf(b) || layerOf(a) - layerOf(b));
-  return sorted.map(e => renderUnder(e, ctx)).join('') + sorted.map(e => renderEl(e, ctx, e.id === selId)).join('');
+  return sorted.map(e => renderUnder(e, ctx)).join('') + sorted.map(e => renderEl(e, ctx, Array.isArray(selId) ? selId.includes(e.id) : e.id === selId)).join('');
 }
 /* ---------- course map: the holes drawn over the course image ---------- */
 function overlayEls(h) {
@@ -2436,7 +2448,7 @@ function draw() {
 
   const ctx = h && h.id === CM_ID ? { k: rk, hk: k, hole: h } : { k, hole: h };
   let els = '';
-  if (h) els = (h.id === CM_ID ? courseOverlaySVG(rk, false, k) : '') + elementsSVG(h.elements, ctx, S.selId) + (h.id === CM_ID ? areaSVG(k) : '');
+  if (h) els = (h.id === CM_ID ? courseOverlaySVG(rk, false, k) : '') + elementsSVG(h.elements, ctx, multiEls().length ? S.multi : S.selId) + (h.id === CM_ID ? areaSVG(k) : '');
   $('#layerEls').innerHTML = els;
 
   let ui = '';
@@ -2453,6 +2465,7 @@ function draw() {
       sel.pts.forEach((p, i) => { const on = S.selV && S.selV.id === sel.id && S.selV.i === i; ui += `<circle data-v="${i}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3((on ? 8 : 6.5) * k)}" fill="${on ? '#f2c230' : '#fff'}" stroke="${on ? '#b3261e' : '#1d4a37'}" stroke-width="${f3((on ? 3 : 2.2) * k)}" style="cursor:move"/>`; });
     }
   }
+  if (S.marq) { const m = S.marq, x = Math.min(m.a[0], m.b[0]), y = Math.min(m.a[1], m.b[1]); ui += `<rect x="${f3(x)}" y="${f3(y)}" width="${f3(Math.abs(m.a[0] - m.b[0]))}" height="${f3(Math.abs(m.a[1] - m.b[1]))}" fill="#f2c230" fill-opacity=".12" stroke="#f2c230" stroke-width="${f3(1.5 * k)}" stroke-dasharray="${f3(5 * k)} ${f3(3 * k)}"/>`; }
   if (S.draft && h) {
     const def = Types[S.draft.type], pts = S.hover ? [...S.draft.pts, snapPt(S.hover)] : S.draft.pts.slice();
     if (pts.length >= 2) { const de = { id: '_draft', type: S.draft.type, pts, props: startProps(S.draft.type) }, dc = { k, hole: h, draft: true }; ui += renderUnder(de, dc) + renderEl(de, dc, false); }
@@ -2519,6 +2532,25 @@ function zoomAt(sp, f) {
    ============================================================ */
 const ptrs = new Map();
 let gesture = null, lastClick = null, spaceDown = false;
+/* Several items picked at once (Ctrl+A, shift-click, shift-drag a box, or Select all). They move and delete together. S.selId is empty then. */
+S.multi = []; S.marq = null;
+function multiEls() {
+  const h = curHole(); if (!h || S.selId || S.multi.length < 2) return [];
+  return h.elements.filter(e => S.multi.includes(e.id));
+}
+function clearMulti() { if (!S.multi.length) return false; S.multi = []; return true; }
+function setMulti(ids) {
+  S.selV = null; S.selId = null; S.multi = ids.length >= 2 ? ids : [];
+  if (ids.length === 1) S.selId = ids[0];
+  renderSide(true); render();
+}
+function selectAll() { const h = curHole(); if (!h || S.readOnly) return; setMulti(h.elements.filter(e => Types[e.type]).map(e => e.id)); if (!S.multi.length && !S.selId) setStatus('Nothing to select on this map yet.'); }
+function elBox(e) { const xs = e.pts.map(q => q[0]), ys = e.pts.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+function multiCardHTML(ro) {
+  const els = multiEls(); if (!els.length) return '';
+  const n = {}; els.forEach(e => { const d = Types[e.type]; const l = d ? d.label : e.type; n[l] = (n[l] || 0) + 1; });
+  return `<section class="card"><div class="card-head"><h2>${els.length} items selected</h2>${ro ? '' : '<button class="btn small danger" data-act="delsel">Delete all</button>'}</div><p class="meta">${esc(Object.entries(n).map(([l, c]) => c + ' ' + l.toLowerCase()).join(', '))}. Drag any one of them to move them all together.</p><div class="btnrow"><button class="btn small" data-act="deselect">Deselect</button></div></section>`;
+}
 const screenPt = e => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 /* Flight path ends that sit on a tee (start) or basket (end) move with it, unless the path has “Follow” switched off.
    Dragging an end away from the tee or basket disconnects it; dragging it back onto one snaps it on again. */
@@ -2568,8 +2600,18 @@ svg.addEventListener('pointerdown', e => {
       if (iH) gesture.histDone = true;
       return;
     }
+    if (g && !S.readOnly && e.shiftKey) {
+      const id = g.dataset.id, cur = multiEls().length ? S.multi.slice() : S.selId ? [S.selId] : [];
+      setMulti(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); gesture = { ...base, type: 'maybe', swallow: true }; return;
+    }
+    if (g && !S.readOnly && multiEls().some(x => x.id === g.dataset.id)) {
+      const els = multiEls(), ids = new Set(els.map(x => x.id)), links = [];
+      els.forEach(x => { for (const L of linkedEnds(h, x)) if (!ids.has(L.f.id)) links.push({ ...L, from: x.id }); });
+      gesture = { ...base, type: 'mmove', origs: els.map(x => ({ id: x.id, pts: x.pts.map(q => q.slice()) })), links }; return;
+    }
+    if (!g && !S.readOnly && e.shiftKey) { gesture = { ...base, type: 'marquee' }; S.marq = { a: wp, b: wp }; return; }
     if (g) {
-      const id = g.dataset.id; S.selV = null;
+      const id = g.dataset.id; S.selV = null; clearMulti();
       if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
       if (!S.readOnly && t.closest('[data-numbadge]')) {
         const el = selEl(); if (el) { gesture = { ...base, type: 'numdrag', orig: props(el).numDx !== undefined ? { x: num(props(el).numDx, 0), y: num(props(el).numDy, 0) } : teeNumDefault(el, 1 / S.view.s) }; return; }
@@ -2607,6 +2649,14 @@ svg.addEventListener('pointermove', e => {
     const dx = wp[0] - g.start[0], dy = wp[1] - g.start[1];
     el.pts = g.orig.map(p => [p[0] + dx, p[1] + dy]);
     for (const L of g.links || []) L.f.pts[L.i] = [el.pts[0][0], el.pts[0][1]];
+    render(); updateDerived(); return;
+  }
+  if (g.type === 'marquee') { S.marq = { a: g.start, b: wp }; render(); return; }
+  if (g.type === 'mmove') {
+    if (!g.moved) { if (Math.hypot(sp.x - g.sx, sp.y - g.sy) < 3) return; pushHist(h); g.moved = true; }
+    const dx = wp[0] - g.start[0], dy = wp[1] - g.start[1];
+    for (const o of g.origs) { const x = h.elements.find(q => q.id === o.id); if (x) x.pts = o.pts.map(q => [q[0] + dx, q[1] + dy]); }
+    for (const L of g.links) { const x = h.elements.find(q => q.id === L.from); if (x) L.f.pts[L.i] = [x.pts[0][0], x.pts[0][1]]; }
     render(); updateDerived(); return;
   }
   if (g.type === 'vertex') {
@@ -2657,6 +2707,17 @@ function endPointer(e, cancelled) {
   if (cancelled) return;
   const h = curHole();
   if (g.type === 'area' || g.type === 'framesize' || g.type === 'compassmove' || g.type === 'compasssize') { persist(cm()); if (g.type !== 'area') renderSide(true); render(); return; }
+  if (g.type === 'marquee') {
+    const m = S.marq; S.marq = null;
+    if (m && h) {
+      const x0 = Math.min(m.a[0], m.b[0]), x1 = Math.max(m.a[0], m.b[0]), y0 = Math.min(m.a[1], m.b[1]), y1 = Math.max(m.a[1], m.b[1]);
+      const hit = h.elements.filter(el => Types[el.type] && el.pts.length && (x1 - x0 > 1e-6 || y1 - y0 > 1e-6) && el.pts.every(q => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1)).map(el => el.id);
+      setMulti(hit); return;
+    }
+    render(); return;
+  }
+  if (g.type === 'mmove') { if (g.moved) { persist(h); updateDerived(); renderHolesList(); } render(); return; }
+  if (g.type === 'maybe' && g.swallow) return;
   if (g.type === 'maybe') handleClick(toWorld(screenPt(e)), screenPt(e));
   else if (g.type === 'holemove' || g.type === 'cnumdrag') { if (g.moved) { persist(g.hole); if (g.type === 'cnumdrag') renderSide(true); } }
   else if ((g.type === 'move' || g.type === 'vertex' || g.type === 'bgmove' || g.type === 'numdrag') && g.moved) { persist(h); updateDerived(); renderHolesList(); if (g.type === 'numdrag') renderSide(true); }
@@ -2670,7 +2731,7 @@ svg.addEventListener('dblclick', e => e.preventDefault());
 
 function handleClick(wp, sp) {
   const h = curHole();
-  if (S.tool === 'select') { if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
+  if (S.tool === 'select') { if (S.selId || S.multi.length) { S.selId = null; S.multi = []; renderSide(true); render(); } return; }
   if (!h) return;
   if (S.tool === 'measure') { measureClick(wp, sp, h); return; }
   if (S.readOnly) return;
@@ -2752,7 +2813,10 @@ function deleteSelVertex() {
   return true;
 }
 function deleteSel() {
-  const h = curHole(); if (!h || !S.selId || S.readOnly) return;
+  const h = curHole(); if (!h || S.readOnly) return;
+  const grp = multiEls();
+  if (grp.length) { const ids = new Set(grp.map(e => e.id)); pushHist(h); h.elements = h.elements.filter(e => !ids.has(e.id)); S.multi = []; persist(h); renderSide(true); renderHolesList(); render(); return; }
+  if (!S.selId) return;
   pushHist(h); h.elements = h.elements.filter(e => e.id !== S.selId); S.selId = null;
   persist(h); renderSide(true); renderHolesList(); render();
 }
@@ -2835,7 +2899,8 @@ const SHOW_LABELS = { mando: 'Mandos', dz: 'Drop zones', arrow: 'Direction arrow
 function renderCourseSide() {
   const side = $('#side'), ro = S.readOnly, dis = ro ? 'disabled' : '', c = cm(), sh = cshow(), el = selEl();
   let html = `<section class="card"><h2>Course map</h2><p class="meta">${S.holes.length === 1 ? '1 hole' : S.holes.length + ' holes'} on the map. Add a course image, drag each hole into place on it, then add toilets, parking and other facilities from the toolbar.</p></section>` + measureCardHTML();
-  if (el) {
+  if (multiEls().length) html += multiCardHTML(ro);
+  else if (el) {
     const def = Types[el.type], p = props(el);
     html += `<section class="card"><div class="card-head"><h2>${esc(def ? def.label : el.type)}</h2>${ro ? '' : '<button class="btn small danger" data-act="delsel">Delete</button>'}</div><div class="fields" id="selFields">`;
     if (def) for (const f of def.fields) if (!f.showIf || f.showIf(p)) html += fieldHTML(f, p[f.key], ro);
@@ -2899,14 +2964,15 @@ function renderSide(force) {
   </section>` + measureCardHTML();
 
   const el = selEl();
-  if (el) {
+  if (multiEls().length) html += multiCardHTML(ro);
+  else if (el) {
     const def = Types[el.type], p = props(el);
     html += `<section class="card"><div class="card-head"><h2>${esc(def ? def.label : el.type)}</h2>${ro ? '' : '<button class="btn small danger" data-act="delsel">Delete</button>'}</div><div class="fields" id="selFields">`;
     if (def) for (const f of def.fields) if (!f.showIf || f.showIf(p)) html += fieldHTML(f, p[f.key], ro);
     html += orderHTML(el, ro);
     html += `</div>${def && def.kind !== 'point' ? `<p class="meta" id="selMeta">${esc(selMeta(el))}</p>` : ''}</section>`;
   } else if (!ro) {
-    html += `<section class="card quiet"><p>Pick a tool on the map to add tees, baskets, flight paths, mandos, trees, OB lines and hazards. Click anything on the map to edit it. Drag empty ground to pan and scroll or pinch to zoom.</p></section>`;
+    html += `<section class="card quiet"><p>Pick a tool on the map to add tees, baskets, flight paths, mandos, trees, OB lines and hazards. Click anything on the map to edit it. Drag empty ground to pan and scroll or pinch to zoom.</p><p class="meta">To move several things together, hold Shift and drag a box around them or Shift-click each one (Ctrl+A picks everything).</p><div class="btnrow"><button class="btn small" data-act="selall">Select all</button></div></section>`;
   }
 
   html += `<section class="card" id="holeFields"><h2>Hole details</h2>
@@ -3023,6 +3089,8 @@ side.addEventListener('click', e => {
   else if (act === 'sponsorremove') { T.sponsorAssetId = null; T.sponsorLocal = false; T.showSponsor = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'logoremove') { T.logoAssetId = null; T.logoLocal = false; Store.saveTemplate(); renderSide(true); renderSign(); }
   else if (act === 'delsel') deleteSel();
+  else if (act === 'selall') selectAll();
+  else if (act === 'deselect') { S.multi = []; renderSide(true); render(); }
   else if (act === 'measureclear') clearMeasure();
   else if (act === 'numreset' && h && selEl()) { pushHist(h); const p = selEl().props; delete p.numDx; delete p.numDy; persist(h); renderSide(true); render(); }
   else if (act === 'areatool') { setTool(S.tool === 'area' ? 'select' : 'area'); renderSide(true); }
@@ -3147,11 +3215,12 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ') { spaceDown = true; svg.classList.add('grab'); e.preventDefault(); return; }
   if (mod && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && key === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && key === 'a' && S.mode !== 'sign' && S.tool === 'select' && !S.readOnly) { e.preventDefault(); selectAll(); return; }
   if (mod) return;
   if (S.mode === 'sign') return;
-  if (e.key === 'Escape') { if (measureOn()) clearMeasure(); else if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
+  if (e.key === 'Escape') { if (measureOn()) clearMeasure(); else if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId || S.multi.length) { S.selId = null; S.multi = []; renderSide(true); render(); } return; }
   if (e.key === 'Enter' && S.draft) { finishDraft(); return; }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selId) { e.preventDefault(); if (!deleteSelVertex()) deleteSel(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && (S.selId || multiEls().length)) { e.preventDefault(); if (!deleteSelVertex()) deleteSel(); return; }
   if (S.readOnly) return;
   if (key === SELECT_TOOL.key) { setTool('select'); return; }
   if (S.mode === 'course' && key === MOVEHOLE_TOOL.key) { setTool('movehole'); return; }
