@@ -82,7 +82,7 @@ Each hole shows the course image if there is one. In the **Aerial image** card y
    - **Flight path** or **OB line**: tap to start, walk the line, tap again to stop. Record as many lines as you want.
    - **Basket**, **Tree**, **Mando** and **Drop zone**: stand on the spot and tap. Marking the basket while a flight path is recording ends the path there.
 4. Tap **Save GPX file**. The file is named after the track plus the date and time, for example `Hole_5_20261205_143012.gpx`, so an older survey is never overwritten. Without a name the file starts with `survey`. After a save the name is cleared. Use **Undo last** for mistakes. Tap **Discard everything** before the next hole.
-5. Move the `.gpx` file to your computer. In the app, open the hole, click **Add GPS survey** in the **Survey from GPS** card and pick the file. Everything becomes normal, editable elements.
+5. Move the `.gpx` file to your computer. In the app, open the hole, choose a **Line detail** in the **Survey from GPS** card, click **Add GPS survey** and pick the file. Everything becomes normal, editable elements. Line detail sets how closely flight paths and OB lines follow your walk: **Simple** keeps very few points, **Medium** (the default) keeps the main bends, **Detailed** and **As recorded** keep almost everything. If a line looks too rough, undo and add the file again with a higher level.
 
 If the hole already has a tee and a basket, the survey is turned and scaled so its tee and basket land on them, and they are not duplicated. On an empty hole the tee, basket and the rest are added at their true scale with north up. Older files with a single trail still work and become a flight path.
 

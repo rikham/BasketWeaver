@@ -24,6 +24,8 @@
   .grid button { margin-top:0; }
   button.alt { background:transparent; color:var(--fg); border:1px solid var(--line); }
   button.rec { background:var(--bad); }
+  button.cap { background:linear-gradient(90deg, var(--acc) var(--p, 0%), var(--bad) var(--p, 0%)); }
+  button.cap:disabled { opacity:1; }
   button:disabled { opacity:.45; }
   ul { list-style:none; margin:8px 0 0; padding:0; color:var(--mut); font-size:.92rem; }
   li { display:flex; justify-content:space-between; padding:3px 0; }
@@ -48,7 +50,7 @@
 
 <div class="card" id="teeCard" hidden>
   <h2>1. Mark the tee</h2>
-  <p>Stand on the tee pad and wait until the dot is green. This is the anchor point of the hole.</p>
+  <p>Stand on the tee pad and wait until the dot is green. Tap, then keep still for 10 seconds while the button turns green. This is the anchor point of the hole.</p>
   <button id="teeBtn">Mark tee here</button>
 </div>
 
@@ -63,7 +65,7 @@
 
 <div class="card" id="markCard" hidden>
   <h2>3. Mark a spot</h2>
-  <p>Stand on it and tap. Marking the basket while a flight path is recording ends the path there.</p>
+  <p>Stand on it and tap. Keep still while the button turns from red to green (10 seconds), so the position can be averaged. Tap again to cancel. Marking the basket while a flight path is recording ends the path there.</p>
   <div class="grid">
     <button data-mark="basket">Basket</button>
     <button data-mark="tree">Tree</button>
@@ -87,8 +89,11 @@
   const NAMES = { tee: 'Tee', basket: 'Basket', tree: 'Tree', mando: 'Mando', dz: 'Drop zone', flight: 'Flight path', ob: 'OB line' };
   let watch = null, lock = null;
   let fixes = [];                       // recent good fixes, for averaging a marked spot
-  let last = null;                      // latest fix of any quality
+  let coarse = 0;                       // fixes in a row that were 100 m or worse
+  let last = null;                     // latest fix of any quality
   let data = { spots: [], lines: [] };  // spots: {type, lat, lon, t}; lines: {type, pts:[{lat,lon,t}]}
+  let cap = null;                       // a spot being measured: {type, btn, label, t0, fixes, timer}
+  const CAP_MS = 10000;                 // how long to stand still when marking a spot
   let rec = null;                       // the line being recorded: an entry of data.lines
   const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
   const hav = (a, b) => { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
@@ -112,25 +117,57 @@
     last = p; $('acc').textContent = Math.round(c.accuracy) + ' m accuracy';
     $('dot').className = 'dot ' + (c.accuracy <= GOOD_ACC ? 'good' : c.accuracy <= MAX_ACC ? 'ok' : 'bad');
     $('accNote').textContent = c.accuracy <= GOOD_ACC ? 'Good signal' : c.accuracy <= MAX_ACC ? 'Usable. Waiting a little gives a better fix' : 'Too weak. Waiting for a better signal';
+    // A page cannot ask for “precise” itself: it asks for high accuracy (done below) and the phone decides. Fixes that stay
+    // very coarse mean the browser only has approximate location, so say how to change that.
+    coarse = c.accuracy >= 100 ? coarse + 1 : 0;
+    if (coarse >= 3) { $('accNote').textContent = 'This looks like approximate location'; say('Your phone is only giving an approximate location. Turn on Precise location for this browser (Android: tap the lock next to the address, then Permissions, Location, Precise. iPhone: Settings, Privacy, Location Services, your browser, Precise Location). Also try outside with open sky.', true); }
     if (c.accuracy > MAX_ACC) { refresh(); return; }
     fixes.push(p);
+    if (cap) cap.fixes.push(p);
     if (rec && (!rec.pts.length || hav(rec.pts[rec.pts.length - 1], p) >= MIN_MOVE)) { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); save(); }
     refresh();
   }
   function startGps() {
     if (!navigator.geolocation) { say('This browser has no GPS support.', true); return; }
-    keepAwake(); $('acc').textContent = 'Looking for a fix…'; $('accNote').textContent = 'This can take a minute';
+    keepAwake(); coarse = 0; $('acc').textContent = 'Looking for a fix…'; $('accNote').textContent = 'This can take a minute';
     watch = navigator.geolocation.watchPosition(onFix, e => say(e.code === 1 ? 'Location is blocked. Allow it for this page and try again.' : 'GPS error: ' + e.message, true), { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
     say('Waiting for a good signal. Mark the tee when the dot is green.'); refresh();
   }
   function stopGps() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; try { lock && lock.release(); } catch (e) {} lock = null; }
 
+  // Tap a spot button, stand still: the button fills from red to green over 10 seconds while the position is averaged.
+  // Tap it again to cancel.
   function mark(type) {
-    const p = here(); if (!p) { say('No usable GPS fix yet. Wait a moment.', true); return; }
-    if (type === 'tee' || type === 'basket') data.spots = data.spots.filter(s => s.type !== type);
-    if (type === 'basket' && rec && rec.type === 'flight') { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); endLine(); }
-    data.spots.push({ type, lat: p.lat, lon: p.lon, t: p.t }); save();
-    say((NAMES[type]) + ' marked (' + Math.round(last ? last.acc : 0) + ' m accuracy).'); refresh();
+    if (cap) { if (cap.type === type) cancelCap('Cancelled.'); return; }
+    if (!fixes.length && !last) { say('No usable GPS fix yet. Wait a moment.', true); return; }
+    const btn = type === 'tee' ? $('teeBtn') : document.querySelector('[data-mark="' + type + '"]');
+    cap = { type, btn, label: btn.textContent, t0: Date.now(), fixes: [] };
+    say('Hold still for ' + CAP_MS / 1000 + ' seconds. Tap again to cancel.');
+    cap.timer = setInterval(tickCap, 100); tickCap(); refresh();
+  }
+  function tickCap() {
+    if (!cap) return;
+    const f = Math.min(1, (Date.now() - cap.t0) / CAP_MS);
+    cap.btn.className = 'cap'; cap.btn.style.setProperty('--p', Math.round(f * 100) + '%');
+    cap.btn.textContent = f < 1 ? 'Hold still… ' + Math.ceil((1 - f) * CAP_MS / 1000) + ' s' : 'Saving…';
+    if (f >= 1) finishCap();
+  }
+  function cancelCap(msg) {
+    if (!cap) return; clearInterval(cap.timer); cap.btn.className = ''; cap.btn.style.removeProperty('--p'); cap.btn.textContent = cap.label; cap = null;
+    if (msg) say(msg); refresh();
+  }
+  // The weighted average of the fixes gathered while standing still: better fixes count more.
+  function finishCap() {
+    const c = cap, fx = c.fixes.length ? c.fixes : fixes.slice(-3); clearInterval(c.timer); cap = null;
+    c.btn.className = ''; c.btn.style.removeProperty('--p'); c.btn.textContent = c.label;
+    if (!fx.length) { say('No usable GPS fix while you waited. Try again.', true); refresh(); return; }
+    let w = 0, la = 0, lo = 0; for (const q of fx) { const k = 1 / Math.max(1, q.acc) ** 2; w += k; la += q.lat * k; lo += q.lon * k; }
+    const p = { lat: la / w, lon: lo / w, t: Date.now() }, best = Math.min(...fx.map(q => q.acc));
+    if (c.type === 'tee' || c.type === 'basket') data.spots = data.spots.filter(s => s.type !== c.type);
+    if (c.type === 'basket' && rec && rec.type === 'flight') { rec.pts.push({ lat: p.lat, lon: p.lon, t: p.t }); endLine(); }
+    data.spots.push({ type: c.type, lat: p.lat, lon: p.lon, t: p.t }); save();
+    say(NAMES[c.type] + ' marked from ' + fx.length + ' fixes (best ' + Math.round(best) + ' m).'); refresh();
+    c.btn.classList.add('done'); setTimeout(() => c.btn.classList.remove('done'), 1200);
   }
   function toggleLine(type) {
     if (rec) { const was = rec.type; endLine(); if (was === type) return; }
@@ -149,10 +186,12 @@
     $('gpsBtn').textContent = on ? 'Stop GPS' : 'Start GPS'; $('gpsBtn').className = on ? 'alt' : '';
     if (!on) { $('acc').textContent = 'GPS is off'; $('accNote').textContent = 'Tap Start GPS'; $('dot').className = 'dot'; }
     $('teeCard').hidden = !on && !hasTee(); $('walkCard').hidden = !hasTee(); $('markCard').hidden = !hasTee();
-    $('teeBtn').textContent = hasTee() ? 'Mark the tee again' : 'Mark tee here'; $('teeBtn').disabled = !on;
+    if (!(cap && cap.type === 'tee')) $('teeBtn').textContent = hasTee() ? 'Mark the tee again' : 'Mark tee here';
+    cap && cap.type === 'tee' && (cap.label = hasTee() ? 'Mark the tee again' : 'Mark tee here');
+    $('teeBtn').disabled = !on || !!(cap && cap.type !== 'tee');
     $('flightBtn').textContent = rec && rec.type === 'flight' ? 'Stop flight path' : 'Flight path'; $('flightBtn').className = rec && rec.type === 'flight' ? 'rec' : '';
     $('obBtn').textContent = rec && rec.type === 'ob' ? 'Stop OB line' : 'OB line'; $('obBtn').className = rec && rec.type === 'ob' ? 'rec' : '';
-    for (const b of document.querySelectorAll('[data-mark],#flightBtn,#obBtn')) b.disabled = !on;
+    for (const b of document.querySelectorAll('[data-mark],#flightBtn,#obBtn')) b.disabled = !on || !!(cap && cap.btn !== b);
     const rows = [], count = {};
     for (const s of data.spots) count[s.type] = (count[s.type] || 0) + 1;
     for (const l of data.lines) rows.push([NAMES[l.type] + (l === rec ? ' (recording)' : ''), Math.round(len(l.pts)) + ' m, ' + l.pts.length + ' points']);
@@ -194,14 +233,14 @@
       lines: o.lines.filter(l => l && (l.type === 'flight' || l.type === 'ob') && Array.isArray(l.pts)).map(l => ({ type: l.type, pts: l.pts.filter(okP) }))
     };
   } } catch (e) {}
-  $('gpsBtn').onclick = () => { if (watch != null) { if (rec) endLine(); stopGps(); refresh(); say('GPS stopped. Your marks are kept.'); } else startGps(); };
+  $('gpsBtn').onclick = () => { if (watch != null) { cancelCap(); if (rec) endLine(); stopGps(); refresh(); say('GPS stopped. Your marks are kept.'); } else startGps(); };
   $('teeBtn').onclick = () => mark('tee');
   $('flightBtn').onclick = () => toggleLine('flight'); $('obBtn').onclick = () => toggleLine('ob');
   for (const b of document.querySelectorAll('[data-mark]')) b.onclick = () => mark(b.dataset.mark);
   $('name').value = data.name || '';
   $('name').oninput = () => { data.name = $('name').value; save(); };
   $('save').onclick = saveFile; $('undo').onclick = undo;
-  $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; rec = null; data = { spots: [], lines: [] }; $('name').value = ''; save(); say('Discarded.'); refresh(); };
+  $('discard').onclick = () => { if (!confirm('Discard everything recorded for this hole?')) return; cancelCap(); rec = null; data = { spots: [], lines: [] }; $('name').value = ''; save(); say('Discarded.'); refresh(); };
   refresh();
   if (data.spots.length || data.lines.length) say('Your earlier marks are still here. Start the GPS to continue, or save them.');
 })();

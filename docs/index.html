@@ -1936,6 +1936,15 @@ function simplifyPts(pts, tol) {
    and flight paths and OB lines (tracks with a type). A track without a type is a flight path (older files). Everything is turned into
    meters from the tee (x east, y south) and laid onto the hole. If the hole already has a tee and basket, the survey is turned and scaled
    so its tee and basket land on them; the map’s own tee and basket are never duplicated. */
+/* How much the lines of a GPS survey are simplified on import: a tolerance in meters and the most points a line may keep. */
+const GPS_DETAIL = {
+  low: { label: 'Simple (few points)', flight: [2.5, 14], ob: [1.5, 40] },
+  medium: { label: 'Medium', flight: [1.2, 30], ob: [.8, 80] },
+  high: { label: 'Detailed', flight: [.5, 80], ob: [.4, 200] },
+  full: { label: 'As recorded (almost no simplifying)', flight: [.1, 400], ob: [.1, 400] },
+};
+let gpsDetail = 'medium';
+try { const v = localStorage.getItem('basketweaver:gpsdetail'); if (GPS_DETAIL[v]) gpsDetail = v; } catch (e) { }
 async function importGpxFlight(file) {
   const h = curHole(); if (!h || S.readOnly) return;
   let doc; try { doc = new DOMParser().parseFromString(await file.text(), 'application/xml'); } catch (e) { doc = null; }
@@ -1973,11 +1982,11 @@ async function importGpxFlight(file) {
   for (const l of lines) {
     let pts = l.q.map(toM);
     if (l.type === 'flight') {
-      pts = simp(pts, 2.5, 14).map(M);
+      pts = simp(pts, ...GPS_DETAIL[gpsDetail].flight).map(M);
       if (teeP) pts[0] = [...teeP];
       if (basketP && (gBasket || mapBasket)) pts[pts.length - 1] = [...basketP];
       push('flight', pts);
-    } else push('ob', simp(pts, 1.5, 40).map(M));
+    } else push('ob', simp(pts, ...GPS_DETAIL[gpsDetail].ob).map(M));
   }
   for (const w of spots) if (['tree', 'mando', 'dz'].includes(w.type)) push(w.type, [M(toM(w.q))]);
   if (!add.length) { setStatus('Nothing new to add from that file.'); return; }
@@ -2869,7 +2878,7 @@ function renderSide(force) {
     <label class="fld"><span>Notes</span><textarea rows="3" maxlength="2000" data-hf="notes" ${dis}>${esc(h.notes)}</textarea></label>
   </section>`;
 
-  if (!ro) html += `<section class="card"><h2>Survey from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. It can hold the tee, basket, flight paths, OB lines, trees, mandos and drop zones. If this hole already has a tee and basket, the survey is fitted between them.</p><div class="btnrow"><label class="btn small">Add GPS survey<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
+  if (!ro) html += `<section class="card"><h2>Survey from GPS</h2><p class="meta">Walk the hole with tracker.html on your phone, then add the GPX file it saves. It can hold the tee, basket, flight paths, OB lines, trees, mandos and drop zones. If this hole already has a tee and basket, the survey is fitted between them.</p><label class="fld"><span>Line detail</span><select data-gpsdetail>${Object.entries(GPS_DETAIL).map(([k, v]) => `<option value="${k}" ${k === gpsDetail ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label><p class="meta">How closely flight paths and OB lines follow the recorded walk. Choose it before adding the file. To try another level, undo, then add the file again.</p><div class="btnrow"><label class="btn small">Add GPS survey<input type="file" accept=".gpx,application/gpx+xml,text/xml,application/xml" class="vh" data-act="gpxfile"></label></div></section>`;
 
   if (!ro || effBg(h)) html += aerialCardHTML(h, ro, dis);
   if (!ro) html += `<div class="btnrow"><button class="btn danger" data-act="delhole">${delHoleArmed ? 'Click again to delete hole ' + esc(h.number) : 'Delete hole'}</button></div>`;
@@ -2945,8 +2954,9 @@ side.addEventListener('change', e => { if (e.target.matches('[data-act="hsponsor
 side.addEventListener('change', e => { if (e.target.matches('[data-act="sponsorfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addSponsor(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="logofile"]')) { const f = e.target.files && e.target.files[0]; if (f) addLogo(f); e.target.value = ''; } });
 side.addEventListener('change', e => { if (e.target.matches('[data-act="gpxfile"]')) { const f = e.target.files && e.target.files[0]; if (f) importGpxFlight(f); e.target.value = ''; } });
+side.addEventListener('change', e => { if (e.target.matches('[data-gpsdetail]') && GPS_DETAIL[e.target.value]) { gpsDetail = e.target.value; try { localStorage.setItem('basketweaver:gpsdetail', gpsDetail); } catch (err) { } } });
 side.addEventListener('change', e => {
-  if (e.target.matches('[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="hsponsorfile"],[data-act="gpxfile"]')) return;
+  if (e.target.matches('[data-gpsdetail],[data-act="logofile"],[data-act="tplimport"],[data-act="sponsorfile"],[data-act="hsponsorfile"],[data-act="gpxfile"]')) return;
   if (e.target.matches('[data-act="bgfile"]')) { const f = e.target.files && e.target.files[0]; if (f) addBackground(f); e.target.value = ''; return; }
   if (e.target.matches('[type=checkbox],[type=radio],select')) onPanelInput(e);
 });
