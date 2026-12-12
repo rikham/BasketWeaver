@@ -41,7 +41,7 @@ Pick a tool in the toolbar at the bottom of the map. Press **Esc** to go back to
 
 | Tool | Use it for |
 | --- | --- |
-| Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Double-click a white dot to remove it. |
+| Select and move (V) | Click anything to edit it in the panel. Drag to move it. Drag the white dots on a line to reshape it, and the yellow dots to add a point. Click a white dot (it turns yellow) and press Delete, or double-click it, to remove that point. With no point picked, Delete removes the whole item. |
 | Measure distance (2) | Click points along the way you want to measure; the length of each step and the total show on the map and in the panel. Double-click to finish, then click to start a new measurement. Esc clears it. It works on holes and on the course map, and adds nothing to the map: it is never saved or exported. |
 | Tee pad (T) | A tee. Set its direction, color and label in the panel. |
 | Basket (B) | A basket with a 10 m circle. A second circle is optional. |

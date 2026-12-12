@@ -604,10 +604,10 @@ registerType({
   type: 'ob', label: 'OB line', key: 'o', kind: 'line',
   icon: '<path d="M3 18 21 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 3"/>',
   hint: 'Click along the OB line. Double-click or press Finish to end.',
-  defaults: { label: 'OB', color: '#e5484d', closed: false, curved: false, ticks: 'none', tickSpacing: 8, arrows: 'none' },
+  defaults: { label: 'OB', color: '#ffffff', closed: false, curved: false, ticks: 'none', tickSpacing: 8, arrows: 'none' },
   fields: [
     { key: 'label', label: 'Label', type: 'text' },
-    { key: 'color', label: 'Color', type: 'swatch', options: ['#e5484d', '#ffffff', '#f2c230', '#1b1b1b', '#7a4a1f'] },
+    { key: 'color', label: 'Color', type: 'swatch', options: ['#ffffff', '#e5484d', '#f2c230', '#1b1b1b', '#7a4a1f'] },
     { key: 'ticks', label: 'Tick marks', type: 'select', options: [['none', 'None'], ['left', 'On the left side'], ['right', 'On the right side']], rerender: true },
     { key: 'tickSpacing', label: 'Tick spacing (m)', type: 'number', min: 2, max: 50, step: 1, showIf: p => p.ticks !== 'none', remember: true },
     { key: 'arrows', label: 'Arrows (line continues)', type: 'select', options: [['none', 'None'], ['end', 'At the end'], ['start', 'At the start'], ['both', 'At both ends']] },
@@ -617,7 +617,7 @@ registerType({
   shape: el => { const p = props(el); return { curved: !!p.curved, closed: !!p.closed && el.pts.length > 2 }; },
   render(el, ctx) {
     const { k } = ctx, tm = ctx.theme, p = props(el), sh = Types.ob.shape(el), d = pathD(el.pts, sh.curved, sh.closed);
-    const col = safeColor(th(ctx, 'ob', p.color, '#e5484d'), '#e5484d'), smp = samplePath(el.pts, sh.curved, sh.closed), L = polyLen(smp);
+    const col = safeColor(th(ctx, 'ob', p.color, '#e5484d'), '#ffffff'), smp = samplePath(el.pts, sh.curved, sh.closed), L = polyLen(smp);
     let s = tm ? '' : `<path d="${d}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="${f3(6 * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
     s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f3(3.5 * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
     if (p.ticks === 'left' || p.ticks === 'right') {
@@ -2041,7 +2041,7 @@ function draw() {
         const a = sel.pts[i], b = sel.pts[(i + 1) % n];
         ui += `<circle data-ins="${i}" cx="${f3((a[0] + b[0]) / 2)}" cy="${f3((a[1] + b[1]) / 2)}" r="${f3(5 * k)}" fill="#f2c230" fill-opacity=".85" stroke="#1b1b1b" stroke-width="${f3(k)}" style="cursor:copy"/>`;
       }
-      sel.pts.forEach((p, i) => { ui += `<circle data-v="${i}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3(6.5 * k)}" fill="#fff" stroke="#1d4a37" stroke-width="${f3(2.2 * k)}" style="cursor:move"/>`; });
+      sel.pts.forEach((p, i) => { const on = S.selV && S.selV.id === sel.id && S.selV.i === i; ui += `<circle data-v="${i}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="${f3((on ? 8 : 6.5) * k)}" fill="${on ? '#f2c230' : '#fff'}" stroke="${on ? '#b3261e' : '#1d4a37'}" stroke-width="${f3((on ? 3 : 2.2) * k)}" style="cursor:move"/>`; });
     }
   }
   if (S.draft && h) {
@@ -2154,12 +2154,13 @@ svg.addEventListener('pointerdown', e => {
       let idx;
       if (iH) { pushHist(h); idx = +iH.dataset.ins + 1; sel.pts.splice(idx, 0, wp); render(); }
       else idx = +vH.dataset.v;
+      S.selV = { id: sel.id, i: idx }; if (!iH) renderSide(true);
       gesture = { ...base, type: 'vertex', idx, moved: !!iH };
       if (iH) gesture.histDone = true;
       return;
     }
     if (g) {
-      const id = g.dataset.id;
+      const id = g.dataset.id; S.selV = null;
       if (S.selId !== id) { S.selId = id; renderSide(true); render(); }
       if (!S.readOnly && t.closest('[data-numbadge]')) {
         const el = selEl(); if (el) { gesture = { ...base, type: 'numdrag', orig: props(el).numDx !== undefined ? { x: num(props(el).numDx, 0), y: num(props(el).numDy, 0) } : teeNumDefault(el, 1 / S.view.s) }; return; }
@@ -2332,6 +2333,15 @@ function setOrder(how) {
   if (!el.props.z) delete el.props.z;
   persist(h); renderSide(true); render();
 }
+/* A point picked on the selected line or area (click a white dot) is removed with Delete; with no point picked, Delete removes the whole item. */
+function deleteSelVertex() {
+  const h = curHole(), el = selEl(), v = S.selV;
+  if (!h || !el || S.readOnly || !v || v.id !== el.id || v.i >= el.pts.length) return false;
+  const def = Types[el.type], min = def && def.kind === 'area' ? 3 : 2;
+  if (el.pts.length <= min) { setStatus('A ' + (min === 3 ? 'shape needs at least 3 points' : 'line needs at least 2 points') + '. Use the Delete button in the panel to remove the whole item.'); S.selV = null; render(); return true; }
+  pushHist(h); el.pts.splice(v.i, 1); S.selV = null; persist(h); renderSide(true); render(); updateDerived();
+  return true;
+}
 function deleteSel() {
   const h = curHole(); if (!h || !S.selId || S.readOnly) return;
   pushHist(h); h.elements = h.elements.filter(e => e.id !== S.selId); S.selId = null;
@@ -2408,8 +2418,8 @@ function fieldHTML(f, val, ro) {
 function selMeta(el) {
   const def = Types[el.type]; if (!def || def.kind === 'point') return '';
   const sh = def.shape ? def.shape(el) : { curved: false, closed: def.kind === 'area' };
-  if (def.kind === 'area') { const a = polyArea(samplePath(el.pts, sh.curved, true)); return `${el.pts.length} points, about ${Math.round(S.course.units === 'ft' ? a * M_TO_FT * M_TO_FT : a)} ${S.course.units}². Drag the white dots to reshape, the yellow ones to add a point. Double-click a white dot to remove it.`; }
-  return `${el.pts.length} points, ${fmt(polyLen(samplePath(el.pts, sh.curved, sh.closed)))} long. Drag the white dots to reshape, the yellow ones to add a point. Double-click a white dot to remove it.`;
+  if (def.kind === 'area') { const a = polyArea(samplePath(el.pts, sh.curved, true)); return `${el.pts.length} points, about ${Math.round(S.course.units === 'ft' ? a * M_TO_FT * M_TO_FT : a)} ${S.course.units}². Drag the white dots to reshape, the yellow ones to add a point. Click a white dot and press Delete, or double-click it, to remove it.`; }
+  return `${el.pts.length} points, ${fmt(polyLen(samplePath(el.pts, sh.curved, sh.closed)))} long. Drag the white dots to reshape, the yellow ones to add a point. Click a white dot and press Delete, or double-click it, to remove it.`;
 }
 let delHoleArmed = 0;
 const SHOW_LABELS = { mando: 'Mandos', dz: 'Drop zones', arrow: 'Direction arrows', tree: 'Trees', ob: 'OB lines', path: 'Paths, roads and creeks', hazard: 'Hazard areas', note: 'Text notes' };
@@ -2732,7 +2742,7 @@ document.addEventListener('keydown', e => {
   if (S.mode === 'sign') return;
   if (e.key === 'Escape') { if (measureOn()) clearMeasure(); else if (S.draft) cancelDraft(); else if (S.tool !== 'select') { setTool('select'); renderSide(true); } else if (S.selId) { S.selId = null; renderSide(true); render(); } return; }
   if (e.key === 'Enter' && S.draft) { finishDraft(); return; }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selId) { e.preventDefault(); deleteSel(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selId) { e.preventDefault(); if (!deleteSelVertex()) deleteSel(); return; }
   if (S.readOnly) return;
   if (key === SELECT_TOOL.key) { setTool('select'); return; }
   if (S.mode === 'course' && key === MOVEHOLE_TOOL.key) { setTool('movehole'); return; }

@@ -6,7 +6,8 @@ The number comes from the `VERSION` file and is shown under the logo. The commit
 
 | Version | Commit | Date | Change |
 |---|---|---|---|
-| 0.18.1-alpha | (this commit) | 2026-12-12 | Version number under the logo; changelog |
+| 0.19.0-alpha | (this commit) | 2026-12-12 | Pick a point on a line and remove it with Delete; OB lines are white by default |
+| 0.18.1-alpha | 1b138af | 2026-12-12 | Version number under the logo; changelog |
 | 0.18.0-alpha | 780d3fd | 2026-12-12 | Survey: OB point button, lines-are-less-precise note, keep north up on import |
 | 0.17.0-alpha | 84dfa17 | 2026-12-12 | Tracker: a new hole removes the old data and asks to save it first |
 | 0.16.0-alpha | b1d9139 | 2026-12-12 | Survey: line detail setting, approximate-location warning, spots averaged over 10 s |
